@@ -297,12 +297,13 @@ public partial class PlayerController_Base : MonoBehaviour
         // "Horizontal" y "Vertical" son SOLO de teclado (A/D, W/S y flechas: Project Settings > Input Manager). No les
         // agregues las entradas de joystick que trae Unity: leen el eje de CUALQUIER mando o aparato conectado (un mando
         // con deriva, un volante, pedales, un mando virtual...) y con el eje torcido en reposo el pez giraba solo sin parar
-        float moveVertical = Input.GetAxis("Vertical");
-        TurnInput = Input.GetAxis("Horizontal");
+        // Celular: el joystick táctil se suma al teclado (TouchControls; sin controles táctiles vale 0)
+        float moveVertical = Mathf.Clamp(Input.GetAxis("Vertical") + TouchControls.MoveY, -1f, 1f);
+        TurnInput = Mathf.Clamp(Input.GetAxis("Horizontal") + TouchControls.MoveX, -1f, 1f);
         moveInput = new Vector3(0, 0, moveVertical);
         if (moveInput.magnitude > 1f) moveInput.Normalize();
         // Varado sin carga: cada pulsación de ESPACIO es un coletazo (se aplica en FixedUpdate)
-        if (Input.GetKeyDown(KeyCode.Space)) flopRequested = true;
+        if (Input.GetKeyDown(KeyCode.Space) || TouchControls.FlyDown) flopRequested = true;
         // Giro de esquive: doble toque de A / D o Z / X (PlayerController_Base.Dodge.cs)
         ReadDodgeInput();
 
@@ -311,18 +312,18 @@ public partial class PlayerController_Base : MonoBehaviour
                                     groundCheckDistance,
                                     groundLayer);
 
-        if (Input.GetKeyDown(toggleCameraKey)) CycleCameraView();
+        if (Input.GetKeyDown(toggleCameraKey) || TouchControls.CameraDown) CycleCameraView();
 
         // El dash se lee en Update para no perder la pulsación.
         // Cargas: tras el enfriamiento del último dash se rellenan todas.
         if (dashChargesLeft < dashCharges && Time.time >= dashRefillTime) dashChargesLeft = Mathf.Max(1, dashCharges);
-        if (isInWater && Input.GetKeyDown(swimDashKey) && dashChargesLeft > 0 && Time.time >= nextDashTime)
+        if (isInWater && (Input.GetKeyDown(swimDashKey) || TouchControls.TurboDown) && dashChargesLeft > 0 && Time.time >= nextDashTime)
         {
             dashRequested = true;
         }
 
-        turboHeld = Input.GetKey(turboKey);
-        IsDiving = isInWater && Input.GetKey(diveKey);
+        turboHeld = Input.GetKey(turboKey) || TouchControls.TurboHeld;
+        IsDiving = isInWater && (Input.GetKey(diveKey) || TouchControls.DiveHeld);
     }
 
     void FixedUpdate()
@@ -336,7 +337,7 @@ public partial class PlayerController_Base : MonoBehaviour
             UpdateModelTilt();
             return;
         }
-        bool wantsToFly = !InputLocked && Input.GetKey(KeyCode.Space);
+        bool wantsToFly = !InputLocked && (Input.GetKey(KeyCode.Space) || TouchControls.FlyHeld);
         TryDodge();
 
         if (isInWater)

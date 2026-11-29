@@ -161,7 +161,9 @@ public class ComicViewer : MonoBehaviour
                                  new Vector2((i - (n - 1) * 0.5f) * 22f, 26f), DotSize(false));
 
         // Ayuda y botones
-        TextMeshProUGUI hint = MenuUI.Text("Ayuda", root, "Clic o Espacio: seguir  ·  ←: volver  ·  Esc: saltar", 14f,
+        string help = TouchControls.Mode ? "Toca la viñeta para seguir  ·  SALTAR (arriba) para terminar"
+                                         : "Clic o Espacio: seguir  ·  ←: volver  ·  Esc: saltar";
+        TextMeshProUGUI hint = MenuUI.Text("Ayuda", root, help, 14f,
                                            new Vector2(0f, 0f), new Vector2(200f, 26f), new Vector2(360f, 28f), MenuUI.TextDim);
         hint.alignment = TextAlignmentOptions.MidlineLeft;
         Button next = MenuUI.ComicButton("SIGUIENTE", root, new Vector2(1f, 0f), new Vector2(-112f, 26f), new Vector2(196f, 40f), MenuUI.Orange, Next, 21f);

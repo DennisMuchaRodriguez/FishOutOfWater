@@ -145,7 +145,7 @@ public partial class PlayerController_Base
         {
             strandedWarned = true;
             GameDirector gd = GameDirector.Instance;
-            if (gd != null) gd.ShowToast("SIN AGUA PARA EL PROPULSOR  //  ARRÁSTRATE AL LAGO CON [ESPACIO]", GameDirector.Danger);
+            if (gd != null) gd.ShowToast(MobileSupport.Keys("SIN AGUA PARA EL PROPULSOR  //  ARRÁSTRATE AL LAGO CON [ESPACIO]"), GameDirector.Danger);
         }
         if (StrandedTime <= strandedGrace) return;
 

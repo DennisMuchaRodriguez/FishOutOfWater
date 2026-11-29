@@ -98,7 +98,8 @@ public static class AudioSettingsUI
     }
 
     // Deslizador holográfico: pista con marcas cada 10 %, relleno del color de la fila y una manija brillante
-    static Slider MakeSlider(RectTransform parent, Vector2 pos, float width, Color color)
+    // (también lo usan los ajustes táctiles, TouchSettingsUI)
+    public static Slider MakeSlider(RectTransform parent, Vector2 pos, float width, Color color)
     {
         Vector2 mid = new Vector2(0.5f, 0.5f);
         RectTransform root = MenuUI.Rect("Deslizador", parent, mid, pos, new Vector2(width, 26f));

@@ -423,7 +423,8 @@ public class CreditsRoll : MonoBehaviour
         barTop.sizeDelta = new Vector2(0f, bars);
         barBottom.sizeDelta = new Vector2(0f, bars);
         if (!skipButton.activeSelf && t > SkipDelay) skipButton.SetActive(true);
-        if (Input.GetKeyDown(KeyCode.Escape) && t > SkipDelay) Skip();
+        // Esc (o el botón Atrás de Android); en el celular también tocando la pantalla
+        if ((Input.GetKeyDown(KeyCode.Escape) || TouchControls.TapDown) && t > SkipDelay) Skip();
 
         // Los nombres suben desde abajo de la pantalla
         float y = -20f + Mathf.Max(0f, t - 1.2f) * Speed;

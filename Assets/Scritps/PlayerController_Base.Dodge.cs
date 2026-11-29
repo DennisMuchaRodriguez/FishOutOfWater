@@ -51,6 +51,7 @@ public partial class PlayerController_Base
         int req = 0;
         if (Input.GetKeyDown(dodgeLeftKey)) req = -1;
         else if (Input.GetKeyDown(dodgeRightKey)) req = 1;
+        else if (TouchControls.DodgeDown != 0) req = TouchControls.DodgeDown;   // botón ESQUIVAR del celular
         if (dodgeOnDoubleTap)
         {
             float now = Time.time;

@@ -151,7 +151,7 @@ public class LaunchCinematic : MonoBehaviour
     {
         if (finished) return;
         float dt = Time.fixedDeltaTime;
-        if (t > 0.3f && (Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.Return)) && t < T3) t = T3;   // saltar
+        if (t > 0.3f && (Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.Return) || TouchControls.AnyHeld) && t < T3) t = T3;   // saltar (o tocar la pantalla)
         t += dt;
 
         Vector3 pos = FishAt(t);

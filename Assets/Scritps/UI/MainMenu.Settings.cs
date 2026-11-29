@@ -1,13 +1,15 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// Pantalla AJUSTES del menú principal (parte de MainMenu): el sonido.
+// Pantalla AJUSTES del menú principal (parte de MainMenu): el sonido y, en celular / tableta (o en el editor, para
+// probarlos), los CONTROLES TÁCTILES al lado (TouchSettingsUI).
 //  VOLUMEN GENERAL, MÚSICA y EFECTOS (AudioSettingsUI); RESTABLECER vuelve a los valores de fábrica.
 //  Se guarda solo; VOLVER (o Esc) regresa al título. Los mismos ajustes están en la pausa del juego.
 public partial class MainMenu
 {
     CanvasGroup settingsScreen;
     AudioSettingsUI.Panel settingsPanel;
+    TouchSettingsUI.Panel touchSettingsPanel;
 
     CanvasGroup BuildSettingsScreen()
     {
@@ -20,9 +22,10 @@ public partial class MainMenu
         MenuUI.Text("Sub", s, "LOS CAMBIOS SE OYEN AL MOMENTO Y SE GUARDAN SOLOS", 15f, top, new Vector2(0f, -150f), new Vector2(900f, 22f), MenuUI.TextDim)
             .characterSpacing = 4f;
 
-        // Ficha SONIDO
-        const float w = 640f, h = 390f;
-        RectTransform card = MenuUI.HoloPanel("Sonido", s, center, new Vector2(0f, -20f), new Vector2(w, h),
+        // Ficha SONIDO (con los controles táctiles, a la izquierda y la ficha táctil a la derecha)
+        bool touch = MobileSupport.ShowTouchSettings;
+        float w = touch ? 600f : 640f, h = touch ? 420f : 390f;
+        RectTransform card = MenuUI.HoloPanel("Sonido", s, center, new Vector2(touch ? -315f : 0f, -20f), new Vector2(w, h),
                                               MenuUI.WithAlpha(Color.Lerp(MenuUI.Ink, MenuUI.Accent, 0.1f), 0.9f), MenuUI.WithAlpha(MenuUI.Accent, 0.85f),
                                               MenuUI.WithAlpha(MenuUI.Accent, 0.16f), MenuUI.WithAlpha(MenuUI.Accent, 0.22f), 0.05f);
         float left = -w * 0.5f + 34f;
@@ -35,10 +38,15 @@ public partial class MainMenu
         MenuUI.Img("Rombo", card, MenuUI.Diamond, MenuUI.Accent, top, new Vector2(left, -66f), new Vector2(8f, 8f));
 
         settingsPanel = AudioSettingsUI.Build(card, center, new Vector2(0f, -30f), w - 90f);
+        if (touch) touchSettingsPanel = TouchSettingsUI.BuildCard(s, center, new Vector2(315f, -20f), new Vector2(600f, 420f));
 
         MenuUI.ComicButton("VOLVER", s, new Vector2(0.5f, 0f), new Vector2(-130f, 52f), new Vector2(220f, 54f), MenuUI.BlueDark, CloseSettings, 24f);
         MenuUI.ComicButton("RESTABLECER", s, new Vector2(0.5f, 0f), new Vector2(130f, 52f), new Vector2(240f, 48f), MenuUI.Blue,
-                           () => AudioSettingsUI.ResetDefaults(settingsPanel), 20f);
+                           () =>
+                           {
+                               AudioSettingsUI.ResetDefaults(settingsPanel);
+                               if (touchSettingsPanel != null) TouchSettingsUI.ResetDefaults(touchSettingsPanel);
+                           }, 20f);
         return g;
     }
 

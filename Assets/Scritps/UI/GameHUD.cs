@@ -256,7 +256,7 @@ public class GameHUD : MonoBehaviour
         lr.sizeDelta = new Vector2(220f, 2f);
 
         // Aviso para saltar, dentro de la barra de abajo
-        cineSkip = MenuUI.CreateText("CineSaltar", root, "ESPACIO / CLIC  ·  SALTAR", 13f, new Vector2(1f, 0f), new Vector2(-170f, 44f), new Vector2(300f, 22f));
+        cineSkip = MenuUI.CreateText("CineSaltar", root, TouchControls.Mode ? "TOCA LA PANTALLA  ·  SALTAR" : "ESPACIO / CLIC  ·  SALTAR", 13f, new Vector2(1f, 0f), new Vector2(-170f, 44f), new Vector2(300f, 22f));
         cineSkip.alignment = TextAlignmentOptions.Right;
         cineSkip.characterSpacing = 4f;
         SetCinematicTexts(0f, 0f);

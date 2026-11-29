@@ -884,6 +884,7 @@ public partial class MainMenu : MonoBehaviour
         {
             // Ajustes: valores al día y el teclado empieza en el primer deslizador
             settingsPanel.Refresh();
+            if (touchSettingsPanel != null) touchSettingsPanel.Refresh();
             if (settingsPanel.first != null) settingsPanel.first.Select();
         }
         else if (first != null && g != mapScreen && g != archiveScreen) first.Select();

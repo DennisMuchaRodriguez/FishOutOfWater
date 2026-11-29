@@ -1,0 +1,7 @@
+<!-- Lo que la build no debe quitar aunque parezca que nadie lo usa:
+     MobilePerformance (Assets/Scritps/Mobile/MobileSupport.cs) cambia el Render Scale de URP por reflexión. -->
+<linker>
+  <assembly fullname="Unity.RenderPipelines.Universal.Runtime">
+    <type fullname="UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset" preserve="all"/>
+  </assembly>
+</linker>

@@ -37,6 +37,17 @@ public class PlayerShooting : MonoBehaviour
     [Range(0f, 10f)] public float aimAssistAngle = 4f;
     [Tooltip("Cuánto corrige la puntería hacia esa ave (0 = nada, 1 = justo a donde va a estar)")]
     [Range(0f, 1f)] public float aimAssistStrength = 0.9f;
+    [Tooltip("Celular (controles táctiles): la ayuda de puntería abarca esta cantidad de veces más grados (mínimo 8°)")]
+    public float touchAimAssistScale = 2.2f;
+
+    // Grados de la ayuda de puntería (con el dedo se apunta menos fino que con el mouse: más ayuda)
+    float AssistAngle { get { return TouchControls.Mode ? Mathf.Max(aimAssistAngle * touchAimAssistScale, 8f) : aimAssistAngle; } }
+
+    // Teclas del arma: en modo táctil el mouse no cuenta (en la PC se prueba el modo táctil con el mouse como dedo)
+    static bool MouseKey(KeyCode k) { return k >= KeyCode.Mouse0 && k <= KeyCode.Mouse6; }
+    static bool KeyHeld(KeyCode k) { return (!TouchControls.Mode || !MouseKey(k)) && Input.GetKey(k); }
+    static bool KeyPressed(KeyCode k) { return (!TouchControls.Mode || !MouseKey(k)) && Input.GetKeyDown(k); }
+    static bool KeyReleased(KeyCode k) { return (!TouchControls.Mode || !MouseKey(k)) && Input.GetKeyUp(k); }
     [Tooltip("Apunta adelante del ave según su velocidad, para que la bala llegue a donde VA a estar")]
     public bool leadTargets = true;
     [Tooltip("La dispersión se multiplica por esto mientras la mira tiene un ave fijada")]
@@ -134,7 +145,7 @@ public class PlayerShooting : MonoBehaviour
         get
         {
             if (playerCamera == null) return new Ray(transform.position, transform.forward);
-            return playerCamera.ScreenPointToRay(Input.mousePosition);
+            return playerCamera.ScreenPointToRay(TouchControls.PointerPosition);
         }
     }
 
@@ -223,7 +234,7 @@ public class PlayerShooting : MonoBehaviour
         CurrentSpread = Mathf.Min(baseSpread + spreadHeat + (airborne ? airSpread : 0f), maxSpread);
 
         // --- Ave bajo la mira (para la ayuda de puntería y la retícula) ---
-        AimTarget = playerCamera != null && aimAssistAngle > 0f && aimAssistStrength > 0f ? FindAssistTarget(AimRay) : null;
+        AimTarget = playerCamera != null && AssistAngle > 0f && aimAssistStrength > 0f ? FindAssistTarget(AimRay) : null;
         if (AimTarget != null) CurrentSpread *= lockedSpreadFactor;
 
         // --- Cambio de arma principal (1 / 2 o la rueda del mouse) ---
@@ -231,11 +242,14 @@ public class PlayerShooting : MonoBehaviour
         {
             if (Input.GetKeyDown(pistolKey)) SelectWeapon(false);
             else if (Input.GetKeyDown(bubbleKey)) SelectWeapon(true);
-            else if (Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f) SelectWeapon(!usingBubbleGun);
+            else if (Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f || TouchControls.WeaponDown) SelectWeapon(!usingBubbleGun);
         }
 
         // --- Disparo normal ---
-        bool wantsFire = (holdToFire || usingBubbleGun) ? Input.GetKey(shootKey) : Input.GetKeyDown(shootKey);
+        // Celular: botón DISPARAR y, con DISPARO AUTOMÁTICO, un ave en la mira
+        bool wantsFire = (holdToFire || usingBubbleGun)
+            ? KeyHeld(shootKey) || TouchControls.FireHeld || TouchControls.AutoFireNow
+            : KeyPressed(shootKey) || TouchControls.FireDown || TouchControls.AutoFireNow;
         bool hasShot = usingBubbleGun ? (CurrentBubbles > 0 || currentAmmo > 0) : currentAmmo > 0;
         if (wantsFire && !IsCharging && Time.time >= nextFireTime && hasShot)
         {
@@ -268,7 +282,7 @@ public class PlayerShooting : MonoBehaviour
         }
 
         // --- Disparo cargado ---
-        if (Input.GetKeyDown(chargeKey) && currentAmmo >= chargedAmmoCost)
+        if ((KeyPressed(chargeKey) || TouchControls.ChargeDown) && currentAmmo >= chargedAmmoCost)
         {
             IsCharging = true;
             chargeStartTime = Time.time;
@@ -286,7 +300,7 @@ public class PlayerShooting : MonoBehaviour
                 muzzleSparks.Emit(1);
             }
 
-            if (Input.GetKeyUp(chargeKey))
+            if (KeyReleased(chargeKey) || TouchControls.ChargeUp)
             {
                 if (ChargeProgress01 >= 1f && currentAmmo >= chargedAmmoCost)
                 {
@@ -538,7 +552,7 @@ public class PlayerShooting : MonoBehaviour
         Vector3 dir = AimPoint(aim) - origin;
         dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : aim.direction;
 
-        locked = aimAssistAngle > 0f && aimAssistStrength > 0f ? FindAssistTarget(aim) : null;
+        locked = AssistAngle > 0f && aimAssistStrength > 0f ? FindAssistTarget(aim) : null;
         if (locked != null)
         {
             Vector3 target = leadTargets ? PredictPosition(locked, origin, shotSpeed) : locked.transform.position;
@@ -582,7 +596,7 @@ public class PlayerShooting : MonoBehaviour
             float sqr = to.sqrMagnitude;
             if (sqr > maxSqr || sqr < 1f || Vector3.Dot(to, ray.direction) <= 0f) continue;
             float dist = Mathf.Sqrt(sqr);
-            float limit = aimAssistAngle + Mathf.Atan2(1.5f, dist) * Mathf.Rad2Deg;
+            float limit = AssistAngle + Mathf.Atan2(1.5f, dist) * Mathf.Rad2Deg;
             float angle = Vector3.Angle(ray.direction, to);
             if (angle > limit) continue;
             float score = angle / limit + dist / maxDistance * 0.15f;   // la más centrada; a igualdad, la más cercana

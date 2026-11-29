@@ -18,6 +18,7 @@ Los valores "En escena" son los que tiene ahora `SampleScene` (los que no aparec
 9. [Inspector: interfaz (UI_PlayerStatus, HelmetVisorHUD, PauseMenu, GameHUD, MainMenu)](#9-inspector-interfaz)
 10. [Componentes que se crean por código (peces, pájaros, munición...)](#10-componentes-creados-por-código)
 11. [Cosas a revisar en la escena](#11-cosas-a-revisar-en-la-escena)
+12. [Celular (Android): controles táctiles, ajustes y cómo armar el APK](#12-celular-android)
 
 ---
 
@@ -1620,3 +1621,103 @@ cooperativo, los demás te ven con él (en la sala de espera y en el lago).
   previas con Blender).
 - **Para agregar otro estilo**: súmalo a `ESTILOS` en `estilos.py` y a `SkinCatalog.All` (con el mismo nombre de
   carpeta), corre los dos scripts y listo.
+
+
+---
+
+## 12. Celular (Android)
+
+El juego se juega en celular y tableta con **controles táctiles**. En la PC no cambia nada: los controles táctiles solo
+aparecen en celular / tableta (o si los activas a mano en AJUSTES). Código: carpeta `Assets/Scritps/Mobile`.
+
+![Controles táctiles en un celular 20:9](Herramientas/Movil/vista_controles.jpg)
+
+### Los controles (`TouchControls`)
+Se ven solo mientras juegas (no en los menús, la pausa, las cinemáticas ni los cómics: ahí se toca la interfaz normal).
+
+| Dónde | Control | Qué hace (equivale a) |
+|---|---|---|
+| Mitad izquierda | **Joystick flotante** | Aparece donde apoyas el pulgar. Arriba/abajo = avanzar/retroceder (W/S); a los lados = girar (A/D). Si el dedo se aleja mucho, la base lo sigue |
+| Pantalla libre | **Arrastrar** | Mueve la mira (como el mouse). Si un ave queda cerca, la mira se le pega; sin tocarla 2 s, vuelve al centro |
+| Abajo derecha (grande) | **DISPARAR** | Tocar = un disparo, mantener = ráfaga (clic izquierdo). Mientras lo aprietas, arrastrar el dedo también apunta. El anillo es la munición |
+| | **VOLAR** | Propulsor (ESPACIO): mantener para subir. Varado en tierra, cada toque es un coletazo. El anillo es el combustible |
+| | **TURBO** | Mantener = turbo (SHIFT); en el agua, un toque = impulso de nado |
+| | **CARGA** | Disparo cargado (clic derecho): mantener y soltar cuando se llene el anillo |
+| | **ESQUIVAR** | Hacia el lado al que empujas el joystick (Q/E). Sin empujar: desliza el dedo sobre el botón hacia un lado (o suelta: a la derecha) |
+| | **BUCEAR** | Solo aparece en el agua (CTRL) |
+| | **MISIL** | Solo con la mejora del Taller (F). Dice cuántos quedan; el anillo es la recarga |
+| Arriba izquierda | **Pausa** y **Cámara** | Pausa (Esc; en Android también el botón Atrás) y cambiar de cámara (R) |
+| Arriba derecha | **Arma** | Pistola de agua / metralleta de burbujas (1/2), solo cuando tienes la metralleta |
+
+- **Ayuda de puntería más fuerte** que en la PC (`PlayerShooting > Touch Aim Assist Scale`, 2,2 veces los grados, mínimo
+  8°): con el dedo se apunta menos fino que con el mouse.
+- **Disparo automático** (de fábrica, se apaga en AJUSTES): con un ave fijada en la mira el traje dispara solo, así el
+  pulgar derecho queda libre para volar, el turbo y el esquive. No dispara mientras cargas el disparo cargado.
+- **Tamaño**: se calcula con el alto de la pantalla (unidades de 720) y la **zona segura** (notch, esquinas redondeadas).
+  En las tabletas no crecen de más (tope por el tamaño físico de la pantalla). Se puede agrandar o achicar en AJUSTES.
+- Las **3 primeras veces** que se abre el juego aparece una ayuda: "MUÉVETE Y GIRA" (joystick) y "ARRASTRA AQUÍ PARA
+  APUNTAR" (PlayerPrefs `FOW_TactilAyuda`).
+- En modo táctil, en el casco el arco de munición sube un poco (`VisorAmmoHUD.TouchYOff`) para dejar libres los botones
+  de abajo. Los textos que nombran teclas dicen el botón ("[VOLAR]" en vez de "[ESPACIO]", "toca para cambiar"...),
+  los consejos de la pantalla de carga son otros y CONTROLES (menú) muestra los botones táctiles con sus íconos.
+- Tocar la pantalla salta las cinemáticas (como Espacio/clic), cambia de compañero al mirar en cooperativo y salta los
+  créditos.
+- Cómo se conecta: los scripts del juego leen el estado estático de `TouchControls` además de sus teclas
+  (`FireHeld`, `FlyHeld`, `MoveX`, `PointerPosition`...). Con los controles apagados todo vale 0 y nada cambia. En modo
+  táctil los toques no hacen de clic del mouse (si no, tocar el joystick dispararía).
+- Íconos: `Assets/Resources/Tactil/*.png`, los dibuja `python3 Herramientas/Movil/iconos_tactiles.py`. La imagen de
+  arriba la arma `python3 Herramientas/Movil/vista_controles.py` (con los mismos números que `TouchControls.cs`).
+
+### Ajustes (AJUSTES del menú y la pausa: ficha CONTROLES TÁCTILES)
+La ficha sale en celular / tableta y en el editor (para probar). Se guarda sola (`MobileSupport`, PlayerPrefs):
+
+| Opción | De fábrica | PlayerPrefs |
+|---|---|---|
+| ACTIVAR: AUTO / SÍ / NO | AUTO (sí en celular/tableta, no en PC) | `FOW_Tactil` |
+| TAMAÑO DE LOS BOTONES | 100 % (75–135 %) | `FOW_TactilTam` |
+| SENSIBILIDAD DE LA MIRA | 100 % (40–200 %) | `FOW_TactilSens` |
+| DISPARO AUTOMÁTICO | SÍ | `FOW_AutoDisparo` |
+
+RESTABLECER (menú) también vuelve estos a los de fábrica.
+
+### Probar en la PC
+- **Device Simulator** de Unity (pestaña Game > Simulator, elige un celular): el juego cree que es un celular y los
+  clics son toques.
+- O en el juego: AJUSTES > CONTROLES TÁCTILES > **SÍ**. El mouse hace de dedo (un dedo a la vez).
+
+### Pantalla, rendimiento y ajustes del proyecto
+- **Menús en pantallas anchas**: los lienzos de `MenuUI` usan "Expand" (siempre se ve entera el área de 1280 x 720 para
+  la que están hechos; en 16:9 queda igual que antes y en los celulares de 19:9 o 20:9 se hace más ancho en vez de
+  cortarse arriba y abajo). El lienzo del casco (`VistaInterior`) hace lo mismo al empezar (`FitWideScreens`).
+- Al arrancar en el celular (`MobileSupport`): **60 cuadros por segundo** (Android trae 30), la pantalla no se apaga y
+  **solo horizontal** (gira entre las dos posiciones horizontales).
+- **Resolución dinámica** (`MobilePerformance`, solo en el celular de verdad): si baja de ~48 cuadros por segundo dibuja
+  a menos resolución (Render Scale de URP, hasta 0,6) y la vuelve a subir cuando sobra (hasta 0,8, el del archivo
+  `Mobile_RPAsset`). También baja el detalle lejano del terreno (pasto, árboles, triángulos) y le quita su sombra.
+  El Render Scale se cambia por reflexión; `Assets/link.xml` evita que la build lo quite.
+- La calidad **Mobile** (`Mobile_RPAsset`: Render Scale 0,8, sombras de 1024 a 50 m, sin sombras suaves) ya es la de
+  Android e iPhone (Project Settings > Quality).
+- **Project Settings > Player > Android** (ya cambiado en `ProjectSettings.asset`; revísalo si Unity estaba abierto al
+  bajar los cambios):
+  - Orientación: rotación automática solo entre las dos horizontales (vertical apagada).
+  - **Render outside safe area**: apagado (el juego no se dibuja debajo del notch).
+  - **Internet Access: Require** (para el cooperativo en línea).
+  - **Package Name**: `com.DefaultCompany.FishOutOfWater` (cámbialo si quieres, por ejemplo con tu nombre).
+  - Ya estaban bien: IL2CPP, ARM64 y Android 7.1 (API 25) como mínimo.
+
+### Cómo armar el APK e instalarlo (paso a paso)
+1. **Unity Hub > Installs** > el engranaje de tu versión de Unity > **Add modules** > marca **Android Build Support**
+   (con **OpenJDK** y **Android SDK & NDK Tools**) > Install. Son unos GB; tarda.
+2. En Unity: **File > Build Profiles** (o Build Settings) > elige **Android** > **Switch Platform**. La primera vez
+   reimporta texturas y tarda un rato.
+3. Revisa que en la lista de escenas estén `MainMenu` (primera), `SampleScene` y `Taller`.
+4. **Player Settings** (botón en la misma ventana) > Android: revisa lo de la lista de arriba (orientación, Internet,
+   Package Name). En **Other Settings > Version** puedes poner la versión (ej. 0.2.0).
+5. **Build** > guarda `FishOutOfWater.apk`. (Con **Build And Run** y el celular conectado por USB con la *depuración
+   USB* activada, se instala y abre solo.)
+6. Para instalarlo a mano: copia el `.apk` al celular y ábrelo; Android pide permiso para **instalar apps de fuentes
+   desconocidas** (se da una vez a la app con la que lo abres: Archivos, Chrome...).
+7. **itch.io**: en la página del juego > *Upload files* > sube el `.apk` y marca **Android** como plataforma (junto al
+   `.zip` de Windows). Los jugadores lo descargan desde el celular y lo instalan igual que en el paso 6.
+- Para **Google Play** hace falta un **App Bundle** (.aab, casilla "Build App Bundle") firmado con tu propia *keystore*
+  (Player Settings > Publishing Settings) y la cuenta de desarrollador de Google; para itch.io basta el `.apk`.

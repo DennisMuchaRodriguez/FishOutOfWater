@@ -218,7 +218,8 @@ public class WaveCinematic : MonoBehaviour
         if (back < 0f)
         {
             weight = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / BlendIn));
-            bool skip = t > SkipDelay && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0));
+            bool skip = t > SkipDelay && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0) ||
+                                         TouchControls.TapDown);
             if (t >= duration || skip)
             {
                 // La cámara regresa a la vista del jugador; los controles vuelven al terminar

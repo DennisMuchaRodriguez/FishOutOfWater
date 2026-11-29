@@ -141,7 +141,8 @@ public class GameAudio : MonoBehaviour
         if (muffle != null) muffle.cutoffFrequency = Mathf.Lerp(22000f, 900f, submerged01);
 
         // "Clic" si intenta disparar sin munición
-        if (shooting != null && !paused && !player.isDead && shooting.enabled && shooting.currentAmmo <= 0 && Input.GetKeyDown(shooting.shootKey))
+        if (shooting != null && !paused && !player.isDead && shooting.enabled && shooting.currentAmmo <= 0 &&
+            ((!TouchControls.Mode && Input.GetKeyDown(shooting.shootKey)) || TouchControls.FireDown))
             Sfx.Play2D(Sonido.SinMunicion, 0.6f, 1f, 0.04f, 0.15f);
 
         // Alarma del traje con poca armadura

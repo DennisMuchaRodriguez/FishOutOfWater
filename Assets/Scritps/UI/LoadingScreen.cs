@@ -43,6 +43,24 @@ public class LoadingScreen : MonoBehaviour
         "Cooperativo: crea la sala y pásale el código a tus amigos (hasta 4 peces)."
     };
 
+    // Los mismos consejos para el celular (botones en vez de teclas)
+    static readonly string[] TouchTips =
+    {
+        "El agua recarga el propulsor del traje. Sin agua, arrástrate tocando VOLAR.",
+        "ESQUIVAR: empuja el joystick hacia un lado y toca el botón (o desliza el dedo sobre él hacia un lado).",
+        "Arrastra el dedo en cualquier lugar libre de la pantalla para mover la mira. Si un ave queda cerca, la mira se le pega.",
+        "Con DISPARO AUTOMÁTICO (en AJUSTES) el traje dispara solo cuando hay un ave en la mira.",
+        "Mientras aprietas DISPARAR también puedes arrastrar el dedo para apuntar.",
+        "La metralleta de burbujas se recarga sola dentro del agua. Cámbiala con el botón de arriba a la derecha.",
+        "Si un ave atrapa un pez, dispárale: lo soltará.",
+        "El botón de la cámara (arriba a la izquierda) cambia a primera persona, tercera y mirando hacia atrás.",
+        "TURBO: mantenlo para ir más rápido; en el agua, un toque es un impulso de nado.",
+        "El tamaño de los botones y la sensibilidad de la mira se cambian en AJUSTES.",
+        "Las cápsulas de munición flotan en el lago (y algunas están bajo el agua).",
+        "Supervivencia: cada 5 oleadas, el Taller: una mejora, el traje reparado y un pez defensor más.",
+        "Cooperativo: crea la sala y pásale el código a tus amigos (hasta 4 peces)."
+    };
+
     bool busy;
     Canvas canvas;
     CanvasGroup group;
@@ -111,7 +129,8 @@ public class LoadingScreen : MonoBehaviour
         busy = true;
         canvas.enabled = true;
         group.blocksRaycasts = true;
-        tip.text = Tips[Random.Range(0, Tips.Length)];
+        string[] tips = TouchControls.Mode ? TouchTips : Tips;
+        tip.text = tips[Random.Range(0, tips.Length)];
         progress = 0f;
         shown = 0f;
         float start = Time.unscaledTime;

@@ -680,6 +680,9 @@ public static class MenuUI
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1280f, 720f);
         scaler.matchWidthOrHeight = 0.5f;
+        // "Expand": siempre se ve entero el área de 1280 x 720 para la que están hechos los menús. En 16:9 da lo mismo que
+        // antes; en los celulares (19:9, 20:9...) el lienzo se hace más ancho en vez de cortar los menús arriba y abajo
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         EnsureEventSystem();
         return canvas;
     }

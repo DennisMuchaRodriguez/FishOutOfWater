@@ -31,7 +31,7 @@ public class VisorAmmoHUD : MonoBehaviour
     const float PlateX = -78f, PlateY = -12f, PlateW = 250f, PlateH = 200f, PlateA = 0.6f;
     const float MslY = -45f, MslW = 7f, MslH = 18f, MslPitch = 10.5f, MslX = -37f;
     const float ShdX = -44f, ShdY = -72f, ShdSize = 16f;
-    const float FpMargin = 14f, TpInset = 16f, YOff = 18f;
+    const float FpMargin = 14f, TpInset = 16f, YOff = 18f, TouchYOff = 48f;
 
     static readonly Color Navy = new Color(0.006f, 0.02f, 0.06f, 1f);
     static readonly Color Shine = new Color(0.82f, 0.95f, 1f, 1f);   // destello (casi blanco azulado)
@@ -132,7 +132,7 @@ public class VisorAmmoHUD : MonoBehaviour
         missileLabel = Text("MisilTexto", missileRoot, 7.5f, MenuUI.BodyFont, 8f);
         missileLabel.text = "MISIL";
         missileKey = Text("MisilTecla", missileRoot, 7.5f, MenuUI.BodyFont, 4f);
-        missileKey.text = "[F]";
+        missileKey.text = TouchControls.Mode ? "" : "[F]";   // en el celular es el botón MISIL de arriba a la derecha
         missileRoot.gameObject.SetActive(false);
 
         shieldRoot = NewRect("Escudo", root);
@@ -204,7 +204,8 @@ public class VisorAmmoHUD : MonoBehaviour
         bool firstPerson = player == null || !player.isThirdPerson;
         float visorSize = visor != null ? visor.visorSize : 0.97f;
         float inset = firstPerson ? (1f - visorSize) * cw * 0.5f + FpMargin : TpInset;
-        root.anchoredPosition = new Vector2(-inset, YOff * s);
+        // Celular: un poco más arriba, para dejar libres los botones de abajo a la derecha
+        root.anchoredPosition = new Vector2(-inset, (YOff + (TouchControls.Mode ? TouchYOff : 0f)) * s);
         root.localScale = Vector3.one * s;
 
         // Con la metralleta se ve su tanque de burbujas (y las balas si el tanque se vació)

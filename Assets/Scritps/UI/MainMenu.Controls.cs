@@ -6,11 +6,12 @@ using UnityEngine;
 //    objetivo y los consejos).
 //  - Cada fila: las teclas dibujadas como teclas (el ratón, con el botón que se usa encendido) y la acción, con una
 //    aclaración debajo cuando hace falta. Todo alineado en dos columnas: teclas a la izquierda, texto a la derecha.
+//  - En modo táctil (celular) muestra los botones de la pantalla con sus íconos ("@Nombre" = Resources/Tactil/Nombre).
 public partial class MainMenu
 {
     struct ControlRow
     {
-        public string[] keys;     // "W", "ESPACIO"...; "#L" / "#R" = botón izquierdo / derecho del ratón
+        public string[] keys;     // "W", "ESPACIO"...; "#L" / "#R" = botón izquierdo / derecho del ratón; "@Volar" = botón táctil
         public string action;
         public string hint;       // aclaración (opcional)
         public string section;    // si no es null: subtítulo dentro del panel (no lleva teclas)
@@ -44,10 +45,18 @@ public partial class MainMenu
 
         MenuUI.Title("Encabezado", s, "CONTROLES", 72f, top, new Vector2(0f, -76f), new Vector2(800f, 90f), MenuUI.Cream);
         MenuUI.Rule(s, top, new Vector2(0f, -128f), 460f, MenuUI.Accent);
-        MenuUI.Text("Sub", s, "MANUAL DEL TRAJE  ·  TECLADO Y RATÓN", 15f, top, new Vector2(0f, -150f), new Vector2(700f, 22f), MenuUI.TextDim)
+        bool touch = TouchControls.Mode;
+        MenuUI.Text("Sub", s, touch ? "MANUAL DEL TRAJE  ·  CONTROLES TÁCTILES" : "MANUAL DEL TRAJE  ·  TECLADO Y RATÓN", 15f, top,
+                    new Vector2(0f, -150f), new Vector2(700f, 22f), MenuUI.TextDim)
             .characterSpacing = 5f;
 
         const float y = -25f;
+        if (touch)
+        {
+            BuildTouchControls(s, y);
+            MenuUI.ComicButton("VOLVER", s, new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(220f, 54f), MenuUI.BlueDark, () => Go(titleScreen), 24f);
+            return g;
+        }
         RectTransform move = ControlsColumn(s, new Vector2(-384f, y), "MOVIMIENTO", "01", MenuUI.Accent, MenuUI.Chevron);
         ControlRows(move, MenuUI.Accent, new[]
         {
@@ -76,6 +85,36 @@ public partial class MainMenu
 
         MenuUI.ComicButton("VOLVER", s, new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(220f, 54f), MenuUI.BlueDark, () => Go(titleScreen), 24f);
         return g;
+    }
+
+    // Celular: los botones de la pantalla (mismos íconos que en el juego)
+    void BuildTouchControls(RectTransform s, float y)
+    {
+        RectTransform move = ControlsColumn(s, new Vector2(-384f, y), "MOVIMIENTO", "01", MenuUI.Accent, MenuUI.Chevron);
+        ControlRows(move, MenuUI.Accent, new[]
+        {
+            Keys("Avanzar, retroceder y girar", "Pulgar izquierdo en la pantalla", "@Joystick"),
+            Keys("Apuntar", "Arrastra el dedo por la pantalla", "@Mira"),
+            Keys("Propulsor", "Mantener · en el agua: salir volando", "@Volar"),
+            Keys("Turbo", "Mantener · toque en el agua: impulso", "@Turbo"),
+            Keys("Bucear más hondo", "Solo aparece en el agua", "@Bucear"),
+            Keys("Esquive", "Joystick hacia un lado + botón", "@Esquivar"),
+        });
+
+        RectTransform fight = ControlsColumn(s, new Vector2(0f, y), "COMBATE", "02", MenuUI.Orange, MenuUI.RingTicks);
+        ControlRows(fight, MenuUI.Orange, new[]
+        {
+            Keys("Disparar", "Mantener = ráfaga · arrastra: apunta", "@Fuego"),
+            Keys("Disparo cargado", "Mantener y soltar cuando se llene", "@Carga"),
+            Keys("Cambiar arma", "Arriba a la derecha  ·  burbujas", "@Arma"),
+            Keys("Misiles teledirigidos", "Mejora del Taller", "@Misil"),
+            Section("CÁMARA"),
+            Keys("Cambiar cámara", "1ª persona · 3ª persona · mirar atrás", "@Camara"),
+            Keys("Pausa", "Arriba a la izquierda o Atrás", "@Pausa"),
+        });
+
+        RectTransform lake = ControlsColumn(s, new Vector2(384f, y), "EN EL LAGO", "03", MenuUI.Green, MenuUI.Hex);
+        BuildLakeTips(lake);
     }
 
     // Panel de una columna: cristal del color de la sección, ícono, título, número y una línea debajo
@@ -167,6 +206,22 @@ public partial class MainMenu
             MenuUI.Img("Boton", parent, key == "#L" ? MenuUI.MouseLeft : MenuUI.MouseRight, accent, top, p, new Vector2(size, size));
             MenuUI.Img("Raton", parent, MenuUI.MouseLine, MenuUI.Cream, top, p, new Vector2(size, size));
             return width;
+        }
+
+        if (key.StartsWith("@"))
+        {
+            // Botón táctil: círculo con el ícono, como en la pantalla del juego
+            const float d = 36f;
+            Vector2 c = new Vector2(x + d * 0.5f, y);
+            MenuUI.Img("BotonBrillo", parent, MenuUI.Glow, MenuUI.WithAlpha(accent, 0.25f), top, c, new Vector2(d * 1.6f, d * 1.6f));
+            MenuUI.Img("BotonFondo", parent, MenuUI.Circle, MenuUI.WithAlpha(MenuUI.Ink, 0.9f), top, c, new Vector2(d, d));
+            MenuUI.Img("BotonAro", parent, MenuUI.Ring, accent, top, c, new Vector2(d, d));
+            RectTransform irt = MenuUI.Rect("BotonIcono", parent, top, c, new Vector2(d * 0.56f, d * 0.56f));
+            UnityEngine.UI.RawImage icon = irt.gameObject.AddComponent<UnityEngine.UI.RawImage>();
+            icon.texture = Resources.Load<Texture2D>("Tactil/" + key.Substring(1));
+            icon.color = MenuUI.Cream;
+            icon.raycastTarget = false;
+            return d;
         }
 
         float w = Mathf.Max(30f, key.Length * 9.5f + 18f);

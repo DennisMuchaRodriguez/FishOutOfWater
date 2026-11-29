@@ -188,6 +188,7 @@ public class HelmetVisorHUD : MonoBehaviour
     void Start()
     {
         canvasRect = (RectTransform)transform;
+        FitWideScreens();
         if (player == null) player = PlayerController_Base.FindLocal();
         if (shooting == null && player != null) shooting = player.GetComponent<PlayerShooting>();
         BuildAll();
@@ -825,7 +826,8 @@ public class HelmetVisorHUD : MonoBehaviour
         Vector2 local = Vector2.zero;
         if (reticleFollowsMouse && !previewMode)   // en la vista previa queda al centro
         {
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, Input.mousePosition, null, out local);
+            // La mira táctil en el celular (TouchControls), el mouse en la PC
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, TouchControls.PointerPosition, null, out local);
         }
         reticleRoot.anchoredPosition = local;
 
@@ -899,12 +901,12 @@ public class HelmetVisorHUD : MonoBehaviour
             }
             else if (player.IsSuffocating)
             {
-                msg = "¡TE ASFIXIAS!  //  ARRÁSTRATE AL AGUA CON [ESPACIO]"; warn = true;
+                msg = MobileSupport.Keys("¡TE ASFIXIAS!  //  ARRÁSTRATE AL AGUA CON [ESPACIO]"); warn = true;
             }
             else if (player.IsStranded)
             {
                 int secs = Mathf.CeilToInt(Mathf.Max(0f, player.strandedGrace - player.StrandedTime));
-                msg = "SIN AGUA  //  ASFIXIA EN " + secs + " s  //  [ESPACIO] ARRASTRARSE"; warn = true;
+                msg = MobileSupport.Keys("SIN AGUA  //  ASFIXIA EN " + secs + " s  //  [ESPACIO] ARRASTRARSE"); warn = true;
             }
             else if (player.BoundaryWarning)
             {
@@ -995,9 +997,29 @@ public class HelmetVisorHUD : MonoBehaviour
         return best;
     }
 
+    // Pantallas más anchas que 16:9 (casi todos los celulares, 19:9 a 21:9): el lienzo de la escena escala por el ancho
+    // (800 de referencia), así que en un celular el casco quedaba más alto que la pantalla y se cortaba arriba y abajo.
+    // Con referencia 800 x 450 y "Expand" se ve igual que antes en 16:9 o más angosto, y en las pantallas anchas cabe.
+    void FitWideScreens()
+    {
+        CanvasScaler scaler = GetComponent<CanvasScaler>();
+        if (scaler == null || scaler.uiScaleMode != CanvasScaler.ScaleMode.ScaleWithScreenSize) return;
+        if (scaler.screenMatchMode != CanvasScaler.ScreenMatchMode.MatchWidthOrHeight || scaler.matchWidthOrHeight > 0.01f) return;
+        Vector2 r = scaler.referenceResolution;
+        scaler.referenceResolution = new Vector2(r.x, r.x * 9f / 16f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+    }
+
     void UpdateCursor()
     {
         if (!hideSystemCursor) return;
+        if (TouchControls.Mode)
+        {
+            // Modo táctil: no se encierra el cursor (en la PC se prueba con el mouse como dedo)
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            return;
+        }
         bool playing = !PauseMenu.IsPaused && !player.isDead;
         Cursor.visible = !playing;
         Cursor.lockState = playing ? CursorLockMode.Confined : CursorLockMode.None;

@@ -1126,7 +1126,7 @@ public class CoopGame : MonoBehaviour
             if (spectateText != null && spectateText.gameObject.activeSelf) spectateText.gameObject.SetActive(false);
             return;
         }
-        if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space)) spectateSlot = NextAlive(spectateSlot);
+        if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) || TouchControls.TapDown) spectateSlot = NextAlive(spectateSlot);
         if (spectateSlot < 0 || remotes[spectateSlot] == null || remotes[spectateSlot].Dead) spectateSlot = NextAlive(spectateSlot);
         if (spectateSlot < 0)
         {
@@ -1154,7 +1154,8 @@ public class CoopGame : MonoBehaviour
         {
             spectateText.gameObject.SetActive(true);
             spectateText.text = "MIRANDO A " + remotes[spectateSlot].PlayerName.ToUpperInvariant() +
-                                "  ·  clic para cambiar  ·  vuelves a la pelea al terminar la oleada";
+                                (TouchControls.Mode ? "  ·  toca para cambiar" : "  ·  clic para cambiar") +
+                                "  ·  vuelves a la pelea al terminar la oleada";
         }
     }
 

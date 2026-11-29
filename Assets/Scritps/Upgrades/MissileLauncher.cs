@@ -94,7 +94,7 @@ public class MissileLauncher : MonoBehaviour
 
         bool blocked = PauseMenu.IsPaused || PauseMenu.InputBlockedThisFrame || GameDirector.InCinematic ||
                        (player != null && (player.isDead || player.InputLocked)) || (shooting != null && !shooting.enabled);
-        if (!blocked && !firing && Loaded > 0 && Input.GetKeyDown(fireKey))
+        if (!blocked && !firing && Loaded > 0 && (Input.GetKeyDown(fireKey) || TouchControls.MissileDown))
             StartCoroutine(Salvo());
     }
 
