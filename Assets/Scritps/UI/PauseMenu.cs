@@ -64,7 +64,7 @@ public class PauseMenu : MonoBehaviour
         soundTitle.characterSpacing = 3f;
         MenuUI.Rule(soundCard, new Vector2(0.5f, 1f), new Vector2(0f, -74f), touch ? 320f : 360f, MenuUI.Accent);
         soundPanel = AudioSettingsUI.Build(soundCard, new Vector2(0.5f, 0.5f), new Vector2(0f, -34f), touch ? 320f : 390f, 76f);
-        if (touch) touchPanel = TouchSettingsUI.BuildCard(pauseGroup, new Vector2(0.5f, 0.5f), new Vector2(420f, -10f), new Vector2(380f, 400f));
+        if (touch) touchPanel = TouchSettingsUI.BuildCard(pauseGroup, new Vector2(0.5f, 0.5f), new Vector2(420f, -10f), new Vector2(380f, 470f));
         MenuUI.Title("Titulo", card, "PAUSA", 70f, new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(420f, 90f), MenuUI.Accent);
         MenuUI.Rule(card, new Vector2(0.5f, 1f), new Vector2(0f, -108f), 300f, MenuUI.Accent);
         MenuUI.ComicButton("CONTINUAR", card, new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(340f, 62f), MenuUI.Orange, Resume, 28f);

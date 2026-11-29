@@ -143,6 +143,9 @@ public partial class BirdAI : MonoBehaviour
     float patrolAngle;
     float patrolHeight;
     float groundCacheY = float.NegativeInfinity;
+    int avoidTick;
+    // Búfer compartido para los rayos (todas las aves usan el mismo: Unity corre esto en un solo hilo)
+    static readonly RaycastHit[] RayBuffer = new RaycastHit[32];
     float groundCacheTimer;
     // Atascos: si quiere volar pero casi no avanza, sale volando hacia el lago un momento
     Vector3 stuckCheckPos;
@@ -493,10 +496,11 @@ public partial class BirdAI : MonoBehaviour
         Vector3 from = transform.position;
         Vector3 to = player.transform.position + Vector3.up * 0.5f;
         Vector3 dir = to - from;
-        RaycastHit[] hits = Physics.RaycastAll(from, dir.normalized, dir.magnitude, ~0, QueryTriggerInteraction.Ignore);
-        foreach (RaycastHit h in hits)
+        // Búfer fijo (sin basura de memoria: con 40 aves mirando 4 veces por segundo se notaba en el celular)
+        int n = Physics.RaycastNonAlloc(from, dir.normalized, RayBuffer, dir.magnitude, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
         {
-            if (h.collider.attachedRigidbody != null) continue; // el jugador, peces, otros pájaros
+            if (RayBuffer[i].collider.attachedRigidbody != null) continue; // el jugador, peces, otros pájaros
             return false; // terreno o rocas en medio
         }
         return true;
@@ -897,8 +901,11 @@ public partial class BirdAI : MonoBehaviour
 
         if (submerged) KeepUnderwater(ref v);
 
-        // Esquiva obstáculos al frente (árboles, rocas)
-        if (v.sqrMagnitude > 1f && !diving && !submerged)
+        // Esquiva obstáculos al frente (árboles, rocas). En el celular (calidad MEDIA o BAJA) se revisa un paso de
+        // física sí y otro no (cada ave en su turno): 40 aves con una esfera por paso pesaban en el procesador
+        avoidTick++;
+        bool checkObstacles = MobileSupport.Quality >= MobileSupport.High || ((avoidTick + GetInstanceID()) & 1) == 0;
+        if (checkObstacles && v.sqrMagnitude > 1f && !diving && !submerged)
         {
             RaycastHit hit;
             if (Physics.SphereCast(transform.position, 0.8f, v.normalized, out hit, Mathf.Max(4f, v.magnitude * 0.6f), ~0, QueryTriggerInteraction.Ignore)
@@ -1030,10 +1037,11 @@ public partial class BirdAI : MonoBehaviour
 
     float GroundBelow()
     {
-        RaycastHit[] hits = Physics.RaycastAll(transform.position + Vector3.up * 2f, Vector3.down, 200f, ~0, QueryTriggerInteraction.Ignore);
+        int n = Physics.RaycastNonAlloc(transform.position + Vector3.up * 2f, Vector3.down, RayBuffer, 200f, ~0, QueryTriggerInteraction.Ignore);
         float best = float.NegativeInfinity;
-        foreach (RaycastHit h in hits)
+        for (int i = 0; i < n; i++)
         {
+            RaycastHit h = RayBuffer[i];
             if (h.collider.attachedRigidbody != null) continue;
             if (h.point.y > best) best = h.point.y;
         }

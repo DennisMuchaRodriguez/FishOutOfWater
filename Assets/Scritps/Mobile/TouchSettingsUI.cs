@@ -5,9 +5,11 @@ using UnityEngine.UI;
 
 // Ficha CONTROLES TÁCTILES (AJUSTES del menú principal y la pausa), con el estilo de la ficha de SONIDO:
 //   ACTIVAR            AUTO / SÍ / NO   (AUTO = sí en celular y tableta, no en la PC)
-//   TAMAÑO DE LOS BOTONES               75 % – 135 %
-//   SENSIBILIDAD DE LA MIRA             40 % – 200 % (cuánto se mueve la mira al arrastrar el dedo)
+//   ARRASTRAR EL DEDO  GIRA EL PEZ / MUEVE LA MIRA
 //   DISPARO AUTOMÁTICO SÍ / NO          (con un ave en la mira, dispara solo)
+//   TAMAÑO DE LOS BOTONES               75 % – 135 %
+//   SENSIBILIDAD                        40 % – 200 % (cuánto gira el pez o se mueve la mira al arrastrar)
+//   CALIDAD GRÁFICA    AUTO / BAJA / MEDIA / ALTA (solo en celular y tableta; la decoración cambia al cargar el nivel)
 // Los cambios se aplican al momento y se guardan solos (MobileSupport, PlayerPrefs).
 public static class TouchSettingsUI
 {
@@ -50,20 +52,26 @@ public static class TouchSettingsUI
         MenuUI.Img("Rombo", card, MenuUI.Diamond, Tint, top, new Vector2(left, -66f), new Vector2(8f, 8f));
 
         float rowW = w - 70f;
-        float step = Mathf.Clamp((size.y - 96f) / 4f, 66f, 80f);
+        float step = Mathf.Clamp((size.y - 96f) / 6f, 58f, 80f);
         float y = -86f - step * 0.5f;
 
         Choice(p, card, new Vector2(0f, y), rowW, "ACTIVAR", new[] { "AUTO", "SÍ", "NO" },
                () => MobileSupport.ModeSetting, v => MobileSupport.ModeSetting = v);
         y -= step;
-        Slide(p, card, new Vector2(0f, y), rowW, "TAMAÑO DE LOS BOTONES", MobileSupport.MinSize, MobileSupport.MaxSize,
-              () => MobileSupport.ControlSize, v => MobileSupport.ControlSize = v);
-        y -= step;
-        Slide(p, card, new Vector2(0f, y), rowW, "SENSIBILIDAD DE LA MIRA", MobileSupport.MinSens, MobileSupport.MaxSens,
-              () => MobileSupport.AimSensitivity, v => MobileSupport.AimSensitivity = v);
+        Choice(p, card, new Vector2(0f, y), rowW, "ARRASTRAR EL DEDO", new[] { "GIRA EL PEZ", "MUEVE LA MIRA" },
+               () => MobileSupport.DragTurns ? 0 : 1, v => MobileSupport.DragTurns = v == 0);
         y -= step;
         Choice(p, card, new Vector2(0f, y), rowW, "DISPARO AUTOMÁTICO", new[] { "SÍ", "NO" },
                () => MobileSupport.AutoFire ? 0 : 1, v => MobileSupport.AutoFire = v == 0);
+        y -= step;
+        Slide(p, card, new Vector2(0f, y), rowW, "TAMAÑO DE LOS BOTONES", MobileSupport.MinSize, MobileSupport.MaxSize,
+              () => MobileSupport.ControlSize, v => MobileSupport.ControlSize = v);
+        y -= step;
+        Slide(p, card, new Vector2(0f, y), rowW, "SENSIBILIDAD", MobileSupport.MinSens, MobileSupport.MaxSens,
+              () => MobileSupport.AimSensitivity, v => MobileSupport.AimSensitivity = v);
+        y -= step;
+        Choice(p, card, new Vector2(0f, y), rowW, "CALIDAD GRÁFICA", new[] { "AUTO", "BAJA", "MEDIA", "ALTA" },
+               () => MobileSupport.QualitySetting, v => MobileSupport.QualitySetting = v);
         return p;
     }
 

@@ -6,7 +6,11 @@ using UnityEngine.SceneManagement;
 // Celulares y tabletas: lo que el juego necesita para jugarse con el dedo (ver también TouchControls).
 //  - Decide si se usan los controles táctiles: AUTO (sí en celular/tableta, no en PC), SÍ o NO
 //    (AJUSTES > CONTROLES TÁCTILES; PlayerPrefs "FOW_Tactil"). Con SÍ en la PC se prueban con el mouse.
-//  - Guarda las opciones táctiles: tamaño de los botones, sensibilidad de la mira y disparo automático.
+//  - Guarda las opciones táctiles: tamaño de los botones, sensibilidad de la mira, disparo automático y si arrastrar
+//    el dedo gira el pez (como un juego de disparos de celular) o mueve la mira.
+//  - CALIDAD GRÁFICA del celular (AUTO / BAJA / MEDIA / ALTA): cuánta decoración se reparte, a qué distancia se apaga,
+//    sombras, balanceo de las plantas, partículas de ambiente, resolución, sombras y terreno. En la PC siempre es ALTA
+//    (el juego se ve y funciona igual que siempre). AUTO elige BAJA con menos de 3,5 GB de memoria y MEDIA con más.
 //  - En el celular: 60 cuadros por segundo (Android trae 30 de fábrica), la pantalla no se apaga mientras juegas,
 //    solo horizontal (gira entre las dos posiciones horizontales) y ajustes de rendimiento (MobilePerformance).
 public static class MobileSupport
@@ -16,6 +20,8 @@ public static class MobileSupport
     const string SensPref = "FOW_TactilSens";
     const string AutoFirePref = "FOW_AutoDisparo";
     const string HintPref = "FOW_TactilAyuda";     // cuántas veces se mostró la ayuda de los controles
+    const string DragTurnPref = "FOW_GiroArrastre"; // 1 = arrastrar gira el pez, 0 = mueve la mira
+    const string QualityPref = "FOW_Calidad";      // 0 = automático, 1 = baja, 2 = media, 3 = alta
 
     public const float MinSize = 0.75f, MaxSize = 1.35f;
     public const float MinSens = 0.4f, MaxSens = 2f;
@@ -70,6 +76,61 @@ public static class MobileSupport
         set { PlayerPrefs.SetInt(AutoFirePref, value ? 1 : 0); PlayerPrefs.Save(); }
     }
 
+    // Arrastrar el dedo gira el pez (a los lados) y sube / baja la mira (sí de fábrica). Con NO, mueve la mira libre
+    public static bool DragTurns
+    {
+        get { return PlayerPrefs.GetInt(DragTurnPref, 1) == 1; }
+        set { PlayerPrefs.SetInt(DragTurnPref, value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    // ---- Calidad gráfica (solo celular y tableta) ----
+    public const int Low = 1, Medium = 2, High = 3;
+
+    // 0 = automático, 1 = baja, 2 = media, 3 = alta
+    public static int QualitySetting
+    {
+        get { return Mathf.Clamp(PlayerPrefs.GetInt(QualityPref, 0), 0, 3); }
+        set { PlayerPrefs.SetInt(QualityPref, Mathf.Clamp(value, 0, 3)); PlayerPrefs.Save(); }
+    }
+
+    // La calidad que se usa: en la PC siempre ALTA; en el celular la elegida (AUTO según la memoria)
+    public static int Quality
+    {
+        get
+        {
+            if (!IsHandheld) return High;
+            int q = QualitySetting;
+            if (q != 0) return q;
+            return SystemInfo.systemMemorySize > 0 && SystemInfo.systemMemorySize < 3500 ? Low : Medium;
+        }
+    }
+
+    static float ByQuality(float low, float medium, float high)
+    {
+        int q = Quality;
+        return q >= High ? high : q == Medium ? medium : low;
+    }
+
+    // Decoración del lago: plantas chicas (pasto, flores, juncos, algas...) y grandes (árboles, rocas, arbustos)
+    public static float DecorSmallScale { get { return ByQuality(0.22f, 0.45f, 1f); } }
+    public static float DecorLargeScale { get { return ByQuality(0.55f, 0.75f, 1f); } }
+    // Multiplica el tamaño en pantalla bajo el que una planta se deja de dibujar (más alto = se apaga antes)
+    public static float DecorCullScale { get { return ByQuality(2.3f, 1.6f, 1f); } }
+    // Sombras de la decoración: árboles desde MEDIA, arbustos y rocas chicas solo en ALTA
+    public static bool DecorTreeShadows { get { return Quality >= Medium; } }
+    public static bool DecorSmallShadows { get { return Quality >= High; } }
+    // Plantas que se balancean por cuadro y hasta qué distancia (en ALTA, lo del DecorationSet)
+    public static int SwayBudget { get { return Mathf.RoundToInt(ByQuality(50f, 120f, 100000f)); } }
+    public static float SwayDistance { get { return ByQuality(28f, 45f, 100000f); } }
+    // Partículas de ambiente (hojas, polen, motas bajo el agua...) y la niebla baja (mucha transparencia encima)
+    public static float EffectsScale { get { return ByQuality(0.35f, 0.6f, 1f); } }
+    public static float MistScale { get { return ByQuality(0f, 0.4f, 1f); } }
+    // Luces puntuales de efectos (cápsulas de munición, fogonazo...): en BAJA se apagan (el brillo queda)
+    public static bool EffectLights { get { return Quality >= Medium; } }
+    // Render Scale máximo, distancia de sombras (m) y detalle del terreno
+    public static float MaxRenderScale { get { return ByQuality(0.65f, 0.75f, 0.85f); } }
+    public static float ShadowDistance { get { return ByQuality(22f, 35f, 50f); } }
+
     public static int HintsShown
     {
         get { return PlayerPrefs.GetInt(HintPref, 0); }
@@ -82,6 +143,8 @@ public static class MobileSupport
         PlayerPrefs.SetFloat(SizePref, 1f);
         PlayerPrefs.SetFloat(SensPref, 1f);
         PlayerPrefs.SetInt(AutoFirePref, 1);
+        PlayerPrefs.SetInt(DragTurnPref, 1);
+        PlayerPrefs.SetInt(QualityPref, 0);
         PlayerPrefs.Save();
     }
 
@@ -118,30 +181,39 @@ public static class MobileSupport
     }
 }
 
-// Rendimiento en el celular (solo en el celular de verdad: en el editor no toca nada, para no cambiar los archivos)
-//  - Resolución dinámica: si el juego baja de ~48 cuadros por segundo, dibuja a menos resolución (Render Scale del
-//    pipeline, hasta 0,6) y la sube otra vez cuando sobra (hasta el valor del archivo Mobile_RPAsset, 0,8).
-//    El Render Scale se cambia por reflexión (renderScale del asset de URP), así este script no depende del paquete;
-//    Assets/link.xml evita que la build lo quite.
-//  - Terreno: menos detalle a lo lejos (pasto y árboles más cerca, menos triángulos) y sin sombra propia.
+// Rendimiento en el celular (solo en el celular de verdad: en el editor no toca nada, para no cambiar los archivos).
+// Todo según la CALIDAD GRÁFICA (MobileSupport.Quality) y se vuelve a aplicar al cargar cada escena o al cambiarla:
+//  - Resolución dinámica: si el juego baja de ~48 cuadros por segundo, dibuja a menos resolución (Render Scale de URP)
+//    y la vuelve a subir cuando sobra. Tope: 0,65 / 0,75 / 0,85 (BAJA / MEDIA / ALTA); piso: 0,2 menos.
+//  - Sombras hasta 22 / 35 / 50 m.
+//  - Terreno: se dibuja por instancias (mucho menos trabajo para el procesador), sin sombra propia y con menos detalle
+//    lejano (triángulos, textura de lejos, pasto y árboles).
+//  - Post-procesado: el bloom sin filtro de alta calidad y a un cuarto de resolución (en BAJA, sin bloom); se apagan
+//    motion blur, grano, destellos de lente, profundidad de campo, aberración y distorsión (caros y casi no se notan
+//    en una pantalla chica). Tonemapping y viñeta quedan.
+//  - Distancia de los LOD (QualitySettings.lodBias): 0,6 / 0,8 / 1.
+// Lo de URP y del Volume se cambia por reflexión (por nombre), así este script no depende de esos paquetes;
+// Assets/link.xml evita que la build los quite.
 public class MobilePerformance : MonoBehaviour
 {
-    const float MinScale = 0.6f;
     const float DownFps = 48f, UpFps = 57f;
 
-    float maxScale = 0.8f, scale = 0.8f;
-    float frames, time, lowTime, highTime;
+    float maxScale = 0.8f, minScale = 0.6f, scale = 0.8f;
+    float frames, time, lowTime, highTime, checkTimer;
+    int applied = -1;
     RenderPipelineAsset urp;
-    PropertyInfo renderScale;
+    PropertyInfo renderScale, shadowDistance;
 
     void Start()
     {
         urp = GraphicsSettings.currentRenderPipeline;
-        renderScale = urp != null ? urp.GetType().GetProperty("renderScale", BindingFlags.Public | BindingFlags.Instance) : null;
-        if (renderScale == null || renderScale.PropertyType != typeof(float) || !renderScale.CanWrite) renderScale = null;
-        if (renderScale != null) maxScale = scale = Mathf.Clamp((float)renderScale.GetValue(urp), MinScale, 1f);
+        if (urp != null)
+        {
+            renderScale = FloatProp(urp, "renderScale");
+            shadowDistance = FloatProp(urp, "shadowDistance");
+        }
         SceneManager.sceneLoaded += OnSceneLoaded;
-        TuneTerrain();
+        Apply();
     }
 
     void OnDestroy()
@@ -151,25 +223,119 @@ public class MobilePerformance : MonoBehaviour
 
     void OnSceneLoaded(Scene s, LoadSceneMode mode)
     {
-        TuneTerrain();
+        Apply();
+        // El lago arma el terreno y los Volume al empezar: otra vez un momento después
+        Invoke(nameof(Apply), 0.5f);
     }
 
-    static void TuneTerrain()
+    static PropertyInfo FloatProp(object o, string name)
     {
+        PropertyInfo p = o.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+        return p != null && p.PropertyType == typeof(float) && p.CanWrite && p.CanRead ? p : null;
+    }
+
+    void Apply()
+    {
+        int q = MobileSupport.Quality;
+        applied = q;
+        maxScale = MobileSupport.MaxRenderScale;
+        minScale = Mathf.Max(0.5f, maxScale - 0.2f);
+        scale = Mathf.Clamp(scale, minScale, maxScale);
+        if (renderScale != null) renderScale.SetValue(urp, scale);
+        if (shadowDistance != null) shadowDistance.SetValue(urp, MobileSupport.ShadowDistance);
+        QualitySettings.lodBias = q >= MobileSupport.High ? 1f : q == MobileSupport.Medium ? 0.8f : 0.6f;
+        TuneTerrain(q);
+        TuneVolumes(q);
+    }
+
+    static void TuneTerrain(int q)
+    {
+        bool low = q <= MobileSupport.Low, high = q >= MobileSupport.High;
         foreach (Terrain t in Terrain.activeTerrains)
         {
             if (t == null) continue;
-            t.heightmapPixelError = Mathf.Max(t.heightmapPixelError, 10f);
-            t.basemapDistance = Mathf.Min(t.basemapDistance, 120f);
-            t.detailObjectDistance = Mathf.Min(t.detailObjectDistance, 45f);
-            t.detailObjectDensity = Mathf.Min(t.detailObjectDensity, 0.6f);
-            t.treeDistance = Mathf.Min(t.treeDistance, 350f);
+            t.drawInstanced = true;
             t.shadowCastingMode = ShadowCastingMode.Off;
+            t.heightmapPixelError = Mathf.Max(t.heightmapPixelError, low ? 16f : high ? 6f : 10f);
+            t.basemapDistance = Mathf.Min(t.basemapDistance, low ? 50f : high ? 150f : 90f);
+            t.detailObjectDistance = Mathf.Min(t.detailObjectDistance, low ? 25f : high ? 60f : 40f);
+            t.detailObjectDensity = Mathf.Min(t.detailObjectDensity, low ? 0.25f : high ? 0.8f : 0.45f);
+            t.treeDistance = Mathf.Min(t.treeDistance, low ? 220f : high ? 500f : 320f);
+            t.treeBillboardDistance = Mathf.Min(t.treeBillboardDistance, low ? 40f : high ? 100f : 60f);
         }
+    }
+
+    // ---- Post-procesado (Volume de URP), por reflexión ----
+    static readonly string[] OffEffects =
+        { "MotionBlur", "FilmGrain", "ScreenSpaceLensFlare", "LensFlareDataSRP", "PaniniProjection", "DepthOfField",
+          "ChromaticAberration", "LensDistortion" };
+
+    static void TuneVolumes(int q)
+    {
+        System.Type volumeType = System.Type.GetType("UnityEngine.Rendering.Volume, Unity.RenderPipelines.Core.Runtime");
+        if (volumeType == null) return;
+        PropertyInfo profileProp = volumeType.GetProperty("profile", BindingFlags.Public | BindingFlags.Instance);
+        if (profileProp == null) return;
+        foreach (Object v in Object.FindObjectsByType(volumeType, FindObjectsSortMode.None))
+        {
+            object profile = profileProp.GetValue(v);   // copia del perfil (el archivo no cambia)
+            if (profile == null) continue;
+            FieldInfo compField = profile.GetType().GetField("components", BindingFlags.Public | BindingFlags.Instance);
+            System.Collections.IList comps = compField != null ? compField.GetValue(profile) as System.Collections.IList : null;
+            if (comps == null) continue;
+            foreach (object c in comps)
+            {
+                if (c == null) continue;
+                string n = c.GetType().Name;
+                if (System.Array.IndexOf(OffEffects, n) >= 0) SetActive(c, false);
+                else if (n == "Bloom")
+                {
+                    if (q <= MobileSupport.Low) SetActive(c, false);
+                    else if (q == MobileSupport.Medium)
+                    {
+                        SetParam(c, "highQualityFiltering", false);
+                        SetParam(c, "downscale", "Quarter");
+                        SetParam(c, "maxIterations", 5);
+                    }
+                }
+            }
+        }
+    }
+
+    static void SetActive(object comp, bool on)
+    {
+        FieldInfo f = comp.GetType().GetField("active", BindingFlags.Public | BindingFlags.Instance);
+        if (f != null && f.FieldType == typeof(bool)) f.SetValue(comp, on);
+    }
+
+    static void SetParam(object comp, string field, object value)
+    {
+        FieldInfo f = comp.GetType().GetField(field, BindingFlags.Public | BindingFlags.Instance);
+        object p = f != null ? f.GetValue(comp) : null;
+        if (p == null) return;
+        PropertyInfo val = p.GetType().GetProperty("value", BindingFlags.Public | BindingFlags.Instance);
+        if (val == null || !val.CanWrite) return;
+        System.Type t = val.PropertyType;
+        object v = null;
+        if (t.IsEnum && value is string && System.Enum.IsDefined(t, value)) v = System.Enum.Parse(t, (string)value);
+        else if (t == typeof(bool) && value is bool) v = value;
+        else if (t == typeof(int) && value is int) v = Mathf.Min((int)val.GetValue(p), (int)value);
+        if (v == null) return;
+        PropertyInfo over = p.GetType().GetProperty("overrideState", BindingFlags.Public | BindingFlags.Instance);
+        if (over != null && over.CanWrite) over.SetValue(p, true);
+        val.SetValue(p, v);
     }
 
     void Update()
     {
+        // Si cambiaron la calidad en AJUSTES, se vuelve a aplicar (la decoración, al cargar el próximo nivel)
+        checkTimer -= Time.unscaledDeltaTime;
+        if (checkTimer <= 0f)
+        {
+            checkTimer = 1f;
+            if (MobileSupport.Quality != applied) Apply();
+        }
+
         if (renderScale == null || Time.timeScale <= 0f) return;
         frames++;
         time += Time.unscaledDeltaTime;
@@ -182,9 +348,9 @@ public class MobilePerformance : MonoBehaviour
         else if (fps > UpFps) { highTime += 1f; lowTime = 0f; }
         else { lowTime = 0f; highTime = 0f; }
 
-        if (lowTime >= 2f && scale > MinScale)
+        if (lowTime >= 2f && scale > minScale)
         {
-            scale = Mathf.Max(MinScale, scale - 0.05f);
+            scale = Mathf.Max(minScale, scale - 0.05f);
             renderScale.SetValue(urp, scale);
             lowTime = 0f;
         }

@@ -46,14 +46,18 @@ public class LakeVolume : MonoBehaviour
         Radius = Mathf.Max(10f, Mathf.Sqrt(water.Area / Mathf.PI) * 0.85f);
     }
 
+    static readonly RaycastHit[] hitBuffer = new RaycastHit[32];
+
     // Altura del fondo / terreno (ignora objetos con Rigidbody y triggers)
     public float GroundHeight(float x, float z)
     {
         Vector3 origin = new Vector3(x, SurfaceY + 60f, z);
-        RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, 400f, ~0, QueryTriggerInteraction.Ignore);
+        // Sin crear arreglos nuevos en cada consulta (menos basura de memoria = menos tirones, sobre todo en el celular)
+        int n = Physics.RaycastNonAlloc(origin, Vector3.down, hitBuffer, 400f, ~0, QueryTriggerInteraction.Ignore);
         float best = float.NegativeInfinity;
-        foreach (RaycastHit h in hits)
+        for (int i = 0; i < n; i++)
         {
+            RaycastHit h = hitBuffer[i];
             if (h.collider.attachedRigidbody != null) continue;
             if (h.point.y > best) best = h.point.y;
         }

@@ -70,6 +70,12 @@ public partial class PlayerController_Base : MonoBehaviour
     public float currentJetpackEnergy;
     [Tooltip("Energía por segundo mientras el propulsor está encendido")]
     public float jetpackDrainRate = 7f;
+    [Tooltip("Celular (controles táctiles): en el aire, sin VOLAR, el traje planea y no baja más rápido que esto (m/s)")]
+    public float touchGlideFallSpeed = 4.5f;
+    [Tooltip("Celular: combustible por segundo que gasta el planeo (sin combustible, cae normal)")]
+    public float touchGlideDrain = 2.5f;
+    // Giro que llega del dedo (arrastrar en la pantalla) para este paso de física, en grados
+    float touchYaw;
     [Tooltip("Energía por segundo que recarga el traje dentro del agua")]
     public float jetpackRechargeRate = 35f;
     [Tooltip("Coste extra al encender el propulsor (evita spamear la barra espaciadora)")]
@@ -329,6 +335,8 @@ public partial class PlayerController_Base : MonoBehaviour
     void FixedUpdate()
     {
         if (isDead || IsNetworkProxy || rb == null || rb.isKinematic) return;
+        // Celular: lo que se arrastró el dedo desde el último paso gira el pez (se aplica en HandleTurning / HandleAirTurning)
+        touchYaw = InputLocked ? 0f : TouchControls.ConsumeYaw();
         PreventTunneling();
         UpdateWaterContact();
         // Límite de la zona: durante el giro en U el traje se maneja solo
@@ -432,7 +440,18 @@ public partial class PlayerController_Base : MonoBehaviour
             SetJetting(false, 0f);
             rb.useGravity = true;
 
-            if (rb.linearVelocity.y < 0 && !isGrounded)
+            // Celular: planeo asistido. Sin VOLAR, el traje baja despacio (así el pulgar derecho queda libre para
+            // apuntar y disparar); gasta un poco de combustible y sin combustible cae normal
+            bool glide = TouchControls.Active && !isGrounded && !isInWater && !IsStranded && !InputLocked &&
+                         currentJetpackEnergy > 0f && touchGlideFallSpeed > 0f;
+            if (glide && rb.linearVelocity.y < -touchGlideFallSpeed * 0.6f)
+            {
+                Vector3 v = rb.linearVelocity;
+                v.y = Mathf.MoveTowards(v.y, -touchGlideFallSpeed, 25f * Time.fixedDeltaTime);
+                rb.linearVelocity = v;
+                currentJetpackEnergy = Mathf.Max(0f, currentJetpackEnergy - touchGlideDrain * Time.fixedDeltaTime);
+            }
+            else if (rb.linearVelocity.y < 0 && !isGrounded && !glide)
             {
                 rb.linearVelocity += Vector3.up * Physics.gravity.y * (fallMultiplier - 1) * Time.fixedDeltaTime;
             }
@@ -523,9 +542,11 @@ public partial class PlayerController_Base : MonoBehaviour
         Vector3 flat = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
         float speed01 = Mathf.Clamp01((flat.magnitude - walkSpeed) / Mathf.Max(1f, turboAirSpeed - walkSpeed));
         float rate = turnSpeed * Mathf.Lerp(1f, highSpeedTurnFactor, speed01);
-        if (Mathf.Abs(airTurn) > 0.01f)
+        float yaw = (Mathf.Abs(airTurn) > 0.01f ? airTurn * rate * dt : 0f) + touchYaw;
+        touchYaw = 0f;
+        if (Mathf.Abs(yaw) > 0.0001f)
         {
-            rb.MoveRotation(rb.rotation * Quaternion.Euler(0f, airTurn * rate * dt, 0f));
+            rb.MoveRotation(rb.rotation * Quaternion.Euler(0f, yaw, 0f));
             rb.angularVelocity = Vector3.zero;
         }
         else
@@ -552,9 +573,11 @@ public partial class PlayerController_Base : MonoBehaviour
 
     void HandleTurning(float speed)
     {
-        if (Mathf.Abs(TurnInput) > 0.1f)
+        // Teclado / joystick más lo que se arrastró el dedo (celular)
+        float turnAmount = (Mathf.Abs(TurnInput) > 0.1f ? TurnInput * speed * Time.fixedDeltaTime : 0f) + touchYaw;
+        touchYaw = 0f;
+        if (Mathf.Abs(turnAmount) > 0.0001f)
         {
-            float turnAmount = TurnInput * speed * Time.fixedDeltaTime;
             rb.MoveRotation(rb.rotation * Quaternion.Euler(0, turnAmount, 0));
             rb.angularVelocity = Vector3.zero;
         }

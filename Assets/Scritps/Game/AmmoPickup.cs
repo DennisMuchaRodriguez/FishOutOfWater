@@ -106,14 +106,18 @@ public class AmmoPickup : MonoBehaviour
             sparkSpeed[i] = Random.Range(160f, 240f) * (i % 2 == 0 ? 1f : -1f);
         }
 
-        GameObject lightGo = new GameObject("Luz");
-        lightGo.transform.SetParent(transform, false);
-        glow = lightGo.AddComponent<Light>();
-        glow.type = LightType.Point;
-        glow.color = color;
-        glow.range = 7f;
-        glow.intensity = 3.5f;
-        glow.shadows = LightShadows.None;
+        // Luz celeste (en el celular con calidad BAJA no: el halo y el brillo de la esfera ya se ven)
+        if (MobileSupport.EffectLights)
+        {
+            GameObject lightGo = new GameObject("Luz");
+            lightGo.transform.SetParent(transform, false);
+            glow = lightGo.AddComponent<Light>();
+            glow.type = LightType.Point;
+            glow.color = color;
+            glow.range = 7f;
+            glow.intensity = 3.5f;
+            glow.shadows = LightShadows.None;
+        }
 
         // Chispas que suben
         Material sparkMat = FXFactory.ParticleMaterial(template, FXFactory.SoftDot, Color.white);

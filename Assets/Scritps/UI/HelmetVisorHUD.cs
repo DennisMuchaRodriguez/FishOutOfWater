@@ -955,17 +955,20 @@ public class HelmetVisorHUD : MonoBehaviour
             if (fp)
             {
                 int heading = Mathf.RoundToInt(Mathf.Repeat(player.transform.eulerAngles.y, 360f));
-                string second;
-                if (player.isInWater)
+                bool water = player.isInWater;
+                float value = water
+                    ? Mathf.Max(0f, player.WaterSurfaceY - (player.transform.position.y + player.firstPersonOffset.y))
+                    : GetAltitude();
+                int tenths = Mathf.RoundToInt(value * 10f);
+                // El texto se arma solo cuando cambia algún número (no crea textos nuevos en cada cuadro)
+                if (heading != shownHeading || tenths != shownTenths || water != shownWater)
                 {
-                    float depth = Mathf.Max(0f, player.WaterSurfaceY - (player.transform.position.y + player.firstPersonOffset.y));
-                    second = "PROF " + depth.ToString("0.0") + " m";
+                    shownHeading = heading;
+                    shownTenths = tenths;
+                    shownWater = water;
+                    readoutText.text = "RUMBO " + heading.ToString("000") + "°    " + (water ? "PROF " : "ALT ") +
+                                       (tenths / 10f).ToString("0.0") + " m";
                 }
-                else
-                {
-                    second = "ALT " + GetAltitude().ToString("0.0") + " m";
-                }
-                readoutText.text = "RUMBO " + heading.ToString("000") + "°    " + second;
                 readoutText.color = new Color(accent.r, accent.g, accent.b, 0.7f);
             }
         }
@@ -1009,6 +1012,9 @@ public class HelmetVisorHUD : MonoBehaviour
         scaler.referenceResolution = new Vector2(r.x, r.x * 9f / 16f);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
     }
+
+    int shownHeading = -1, shownTenths = int.MinValue;
+    bool shownWater;
 
     void UpdateCursor()
     {

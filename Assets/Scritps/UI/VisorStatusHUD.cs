@@ -74,6 +74,8 @@ public class VisorStatusHUD : MonoBehaviour
         suitColor = MenuUI.Green;
 
         root = NewRect("VisorEstado", parent);
+        // Lienzo propio: lo que cambia aquí cada cuadro no obliga a rearmar todo el casco (se nota en el celular)
+        root.gameObject.AddComponent<Canvas>();
         root.anchorMin = Vector2.zero;
         root.anchorMax = Vector2.one;
         root.offsetMin = root.offsetMax = Vector2.zero;

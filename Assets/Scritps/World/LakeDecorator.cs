@@ -20,6 +20,9 @@ using UnityEditor.SceneManagement;
 //  Este objeto es la raíz "Decoracion": cuelga un hijo por zona y no debe moverse del origen.
 //  Vista previa: el menú Herramientas > Lago > Vista previa en el editor crea una decoración que solo se ve en el
 //  editor y no se guarda en la escena (Editor/LakePreviewMenu.cs). Al darle Play se ignora y se genera la de verdad.
+//  Celular (según AJUSTES > CALIDAD GRÁFICA, MobileSupport): menos plantas chicas (sin sombra: pasto, flores, juncos,
+//  algas...) y algo menos de árboles y rocas, se apagan antes al verse chicas, sombras solo en los árboles y menos
+//  balanceo por cuadro. Las entradas de pocos objetos (troncos, ruedas, latas) no se tocan. En la PC no cambia nada.
 // ============================================================================
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(-45)]
@@ -253,8 +256,9 @@ public class LakeDecorator : MonoBehaviour
     {
         DecorationSway sw = GetComponent<DecorationSway>();
         if (sw == null || s == null) return;
-        sw.maxDistance = s.swayDistance;
-        sw.budget = s.swayBudget;
+        // Celular: menos plantas balanceándose por cuadro y más cerca (MobileSupport; en la PC, lo del DecorationSet)
+        sw.maxDistance = Mathf.Min(s.swayDistance, MobileSupport.SwayDistance);
+        sw.budget = Mathf.Max(10, Mathf.Min(s.swayBudget, MobileSupport.SwayBudget));
     }
 
     LakeWater ResolveWater()
@@ -503,6 +507,9 @@ public class LakeDecorator : MonoBehaviour
 
         int target = e.count > 0 ? e.count : Mathf.RoundToInt(e.densityPer100m2 * cand.Count * c.cell * c.cell / 100f);
         target = Mathf.Min(target, c.set.maxPerEntry);
+        // Celular: menos cantidad según la calidad (las mismas posiciones, solo las primeras)
+        if (target >= 20)
+            target = Mathf.Max(1, Mathf.RoundToInt(target * (e.castShadows ? MobileSupport.DecorLargeScale : MobileSupport.DecorSmallScale)));
         if (target <= 0) return 0;
 
         ModelInfo info = Measure(e);
@@ -712,15 +719,18 @@ public class LakeDecorator : MonoBehaviour
 
         AddCollider(c, e, info, go, scale);
         Renderer[] rends = go.GetComponentsInChildren<Renderer>();
-        if (!e.castShadows)
+        // Sombras: en el celular solo los árboles (y en BAJA, ninguna)
+        bool tree = e.cullScreenSize <= 0.008f && e.zone != DecorZone.FondoLago;
+        bool shadows = e.castShadows && (MobileSupport.DecorSmallShadows || (tree && MobileSupport.DecorTreeShadows));
+        if (!shadows)
         {
             foreach (Renderer rend in rends) rend.shadowCastingMode = ShadowCastingMode.Off;
         }
         if (e.cullScreenSize > 0f && rends.Length > 0 && go.GetComponent<LODGroup>() == null)
         {
-            // Un solo LOD que se apaga cuando el objeto se ve diminuto (el bosque sale barato)
+            // Un solo LOD que se apaga cuando el objeto se ve diminuto (el bosque sale barato; en el celular, antes)
             LODGroup lod = go.AddComponent<LODGroup>();
-            lod.SetLODs(new LOD[] { new LOD(e.cullScreenSize, rends) });
+            lod.SetLODs(new LOD[] { new LOD(Mathf.Min(0.2f, e.cullScreenSize * MobileSupport.DecorCullScale), rends) });
             lod.RecalculateBounds();
         }
         if (e.sway != DecorSway.Ninguno)

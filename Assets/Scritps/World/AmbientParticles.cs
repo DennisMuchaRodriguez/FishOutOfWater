@@ -71,6 +71,15 @@ public class AmbientParticles : MonoBehaviour
         if (shooting != null) template = shooting.fxMaterialTemplate;
         lake = LakeVolume.Instance;
 
+        // Celular: menos partículas según la calidad; en BAJA sin niebla baja (mucha transparencia encima de todo)
+        float k = MobileSupport.EffectsScale;
+        leavesPerSecond *= k;
+        pollenPerSecond *= k;
+        specksPerSecond *= k;
+        raysPerSecond *= k;
+        bubblesPerSecond *= k;
+        mistPerSecond *= MobileSupport.MistScale;
+
         BuildLeaves(template);
         BuildPollen(template);
         BuildMist(template);

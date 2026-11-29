@@ -113,6 +113,8 @@ public class VisorMissionHUD : MonoBehaviour
         if (triangleTex == null) triangleTex = MakeTriangle(32);
 
         root = NewRect("VisorMision", swayParent);
+        // Lienzo propio: lo que cambia aquí cada cuadro no obliga a rearmar todo el casco (se nota en el celular)
+        root.gameObject.AddComponent<Canvas>();
         root.anchorMin = root.anchorMax = new Vector2(0f, 0.5f);
         root.sizeDelta = Vector2.zero;
 

@@ -42,6 +42,8 @@ public class VisorSonarHUD : MonoBehaviour
         GameObject go = new GameObject("Sonar", typeof(RectTransform));
         go.layer = parent.gameObject.layer;
         root = (RectTransform)go.transform;
+        // Lienzo propio: lo que cambia aquí cada cuadro no obliga a rearmar todo el casco (se nota en el celular)
+        root.gameObject.AddComponent<Canvas>();
         root.SetParent(parent, false);
         root.anchorMin = Vector2.zero;
         root.anchorMax = Vector2.one;

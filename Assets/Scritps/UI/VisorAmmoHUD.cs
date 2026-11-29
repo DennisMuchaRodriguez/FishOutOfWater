@@ -83,6 +83,8 @@ public class VisorAmmoHUD : MonoBehaviour
         MakeTextures();
 
         root = NewRect("VisorMunicion", parent);
+        // Lienzo propio: lo que cambia aquí cada cuadro no obliga a rearmar todo el casco (se nota en el celular)
+        root.gameObject.AddComponent<Canvas>();
         root.anchorMin = root.anchorMax = new Vector2(1f, 0.5f);
         root.sizeDelta = Vector2.zero;
 

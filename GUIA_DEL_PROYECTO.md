@@ -1638,9 +1638,9 @@ Se ven solo mientras juegas (no en los menús, la pausa, las cinemáticas ni los
 | Dónde | Control | Qué hace (equivale a) |
 |---|---|---|
 | Mitad izquierda | **Joystick flotante** | Aparece donde apoyas el pulgar. Arriba/abajo = avanzar/retroceder (W/S); a los lados = girar (A/D). Si el dedo se aleja mucho, la base lo sigue |
-| Pantalla libre | **Arrastrar** | Mueve la mira (como el mouse). Si un ave queda cerca, la mira se le pega; sin tocarla 2 s, vuelve al centro |
+| Pantalla libre | **Arrastrar** | De fábrica (**ARRASTRAR EL DEDO: GIRA EL PEZ**) es como un juego de disparos de celular: a los lados **gira el pez** y arriba/abajo sube y baja la mira (la mira vuelve sola al centro de lado). Con **MUEVE LA MIRA**, el dedo mueve la mira libre (como el mouse). Si un ave queda cerca, la mira se le pega; sin tocarla 2 s, vuelve al centro |
 | Abajo derecha (grande) | **DISPARAR** | Tocar = un disparo, mantener = ráfaga (clic izquierdo). Mientras lo aprietas, arrastrar el dedo también apunta. El anillo es la munición |
-| | **VOLAR** | Propulsor (ESPACIO): mantener para subir. Varado en tierra, cada toque es un coletazo. El anillo es el combustible |
+| | **VOLAR** | Propulsor (ESPACIO): mantener para subir; al soltarlo en el aire el traje **planea** (baja a 4,5 m/s gastando poco combustible: `PlayerController_Base > Touch Glide Fall Speed / Touch Glide Drain`). Varado en tierra, cada toque es un coletazo. El anillo es el combustible |
 | | **TURBO** | Mantener = turbo (SHIFT); en el agua, un toque = impulso de nado |
 | | **CARGA** | Disparo cargado (clic derecho): mantener y soltar cuando se llene el anillo |
 | | **ESQUIVAR** | Hacia el lado al que empujas el joystick (Q/E). Sin empujar: desliza el dedo sobre el botón hacia un lado (o suelta: a la derecha) |
@@ -1674,9 +1674,33 @@ La ficha sale en celular / tableta y en el editor (para probar). Se guarda sola 
 | Opción | De fábrica | PlayerPrefs |
 |---|---|---|
 | ACTIVAR: AUTO / SÍ / NO | AUTO (sí en celular/tableta, no en PC) | `FOW_Tactil` |
-| TAMAÑO DE LOS BOTONES | 100 % (75–135 %) | `FOW_TactilTam` |
-| SENSIBILIDAD DE LA MIRA | 100 % (40–200 %) | `FOW_TactilSens` |
+| ARRASTRAR EL DEDO: GIRA EL PEZ / MUEVE LA MIRA | GIRA EL PEZ | `FOW_GiroArrastre` |
 | DISPARO AUTOMÁTICO | SÍ | `FOW_AutoDisparo` |
+| TAMAÑO DE LOS BOTONES | 100 % (75–135 %) | `FOW_TactilTam` |
+| SENSIBILIDAD (giro y mira al arrastrar) | 100 % (40–200 %) | `FOW_TactilSens` |
+| CALIDAD GRÁFICA: AUTO / BAJA / MEDIA / ALTA | AUTO (BAJA con menos de 3,5 GB de memoria, si no MEDIA) | `FOW_Calidad` |
+
+### Calidad gráfica del celular (`MobileSupport.Quality`)
+Solo en celular / tableta (y en el editor con el Device Simulator). **En la PC siempre es ALTA = el juego de siempre.**
+Lo de la decoración se aplica al cargar el nivel; lo demás, al momento.
+
+| | BAJA | MEDIA | ALTA |
+|---|---|---|---|
+| Plantas chicas (pasto, flores, juncos, algas...; sin sombra) | 22 % | 45 % | 100 % |
+| Árboles, rocas y arbustos | 55 % | 75 % | 100 % |
+| Se dejan de dibujar al verse chicas (× tamaño de corte) | ×2,3 | ×1,6 | ×1 |
+| Sombras de la decoración | ninguna | solo árboles | todas |
+| Plantas que se balancean (por cuadro / hasta) | 50 / 28 m | 120 / 45 m | las del DecorationSet |
+| Partículas de ambiente / niebla baja | 35 % / no | 60 % / 40 % | 100 % |
+| Luz de las cápsulas de munición | no (queda el halo) | sí | sí |
+| Render Scale (dinámico, tope) | 0,65 | 0,75 | 0,85 |
+| Distancia de sombras | 22 m | 35 m | 50 m |
+| Terreno: error de malla / textura de lejos / pasto | 16 / 50 m / 25 m al 25 % | 10 / 90 m / 40 m al 45 % | 6 / 150 m / 60 m al 80 % |
+| Bloom | apagado | ¼ de resolución, sin filtro HQ | normal |
+| LOD bias | 0,6 | 0,8 | 1 |
+
+Las entradas de la decoración con pocos objetos (troncos, ruedas, latas, baterías) no se reducen. Las posiciones son
+las mismas (misma semilla): con menos cantidad solo se ponen las primeras.
 
 RESTABLECER (menú) también vuelve estos a los de fábrica.
 
@@ -1691,10 +1715,26 @@ RESTABLECER (menú) también vuelve estos a los de fábrica.
   cortarse arriba y abajo). El lienzo del casco (`VistaInterior`) hace lo mismo al empezar (`FitWideScreens`).
 - Al arrancar en el celular (`MobileSupport`): **60 cuadros por segundo** (Android trae 30), la pantalla no se apaga y
   **solo horizontal** (gira entre las dos posiciones horizontales).
-- **Resolución dinámica** (`MobilePerformance`, solo en el celular de verdad): si baja de ~48 cuadros por segundo dibuja
-  a menos resolución (Render Scale de URP, hasta 0,6) y la vuelve a subir cuando sobra (hasta 0,8, el del archivo
-  `Mobile_RPAsset`). También baja el detalle lejano del terreno (pasto, árboles, triángulos) y le quita su sombra.
-  El Render Scale se cambia por reflexión; `Assets/link.xml` evita que la build lo quite.
+- **`MobilePerformance`** (solo en el celular de verdad; en el editor no toca los archivos), según la calidad:
+  resolución dinámica (si baja de ~48 cuadros por segundo dibuja a menos resolución y la sube cuando sobra), distancia
+  de sombras, terreno **dibujado por instancias** (mucho menos trabajo para el procesador) y sin sombra propia, menos
+  detalle lejano, LOD bias y post-procesado (bloom liviano; motion blur, grano, destellos de lente, profundidad de
+  campo, aberración y distorsión apagados). URP y los Volume se cambian por reflexión (este script no depende de esos
+  paquetes); `Assets/link.xml` evita que la build los quite.
+- **Código**: las aves y el lago ya no usan `RaycastAll` (creaba arreglos nuevos en cada consulta: basura de memoria =
+  tirones); usan un búfer fijo. En MEDIA y BAJA cada ave revisa obstáculos al frente un paso de física sí y otro no.
+  El HUD del casco: el rumbo y la altitud solo arman su texto cuando cambia el número, y la munición, los medidores, la
+  misión y el sonar tienen cada uno su propio lienzo (lo que cambia en uno no obliga a rearmar todo el casco).
+- **`Mobile_RPAsset`** (solo celular): luces adicionales **por vértice** (las de los efectos cuestan mucho menos) y sin
+  mezcla ni proyección de cajas de las sondas de reflejo. Calidad **Mobile**: presupuesto de rayos de partículas 64.
+- **Importación para Android** (`Assets/Scritps/Editor/MobileImportSettings.cs`; en la PC no cambia nada): texturas como
+  mucho de 1024 px (interfaz y viñetas 2048) comprimidas en el formato del celular, la música en streaming y los
+  sonidos largos comprimidos en memoria. Se aplica sola cuando Unity importa cada archivo (al pasar a Android). Si ya
+  tenías un ajuste de Android en un archivo, se respeta.
+  - **Herramientas > Celular > Optimizar para celular (texturas, audio y modelos)**: lo aplica a todo de una vez y
+    además activa **Mesh LOD** en los modelos (Unity 6.2+: versiones con menos triángulos que Unity usa sola cuando el
+    objeto se ve chico; de cerca es el mismo modelo). Úsalo una vez antes de armar el APK y sube los `.meta` que
+    cambien.
 - La calidad **Mobile** (`Mobile_RPAsset`: Render Scale 0,8, sombras de 1024 a 50 m, sin sombras suaves) ya es la de
   Android e iPhone (Project Settings > Quality).
 - **Project Settings > Player > Android** (ya cambiado en `ProjectSettings.asset`; revísalo si Unity estaba abierto al
@@ -1710,6 +1750,7 @@ RESTABLECER (menú) también vuelve estos a los de fábrica.
    (con **OpenJDK** y **Android SDK & NDK Tools**) > Install. Son unos GB; tarda.
 2. En Unity: **File > Build Profiles** (o Build Settings) > elige **Android** > **Switch Platform**. La primera vez
    reimporta texturas y tarda un rato.
+   Después: **Herramientas > Celular > Optimizar para celular** (una vez; tarda unos minutos).
 3. Revisa que en la lista de escenas estén `MainMenu` (primera), `SampleScene` y `Taller`.
 4. **Player Settings** (botón en la misma ventana) > Android: revisa lo de la lista de arriba (orientación, Internet,
    Package Name). En **Other Settings > Version** puedes poner la versión (ej. 0.2.0).

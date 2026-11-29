@@ -94,8 +94,8 @@ public partial class MainMenu
         ControlRows(move, MenuUI.Accent, new[]
         {
             Keys("Avanzar, retroceder y girar", "Pulgar izquierdo en la pantalla", "@Joystick"),
-            Keys("Apuntar", "Arrastra el dedo por la pantalla", "@Mira"),
-            Keys("Propulsor", "Mantener · en el agua: salir volando", "@Volar"),
+            Keys("Girar y apuntar", "Arrastra el dedo por la pantalla", "@Mira"),
+            Keys("Propulsor", "Mantener · al soltar, planea", "@Volar"),
             Keys("Turbo", "Mantener · toque en el agua: impulso", "@Turbo"),
             Keys("Bucear más hondo", "Solo aparece en el agua", "@Bucear"),
             Keys("Esquive", "Joystick hacia un lado + botón", "@Esquivar"),

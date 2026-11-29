@@ -1,7 +1,14 @@
 <!-- Lo que la build no debe quitar aunque parezca que nadie lo usa:
-     MobilePerformance (Assets/Scritps/Mobile/MobileSupport.cs) cambia el Render Scale de URP por reflexión. -->
+     MobilePerformance (Assets/Scritps/Mobile/MobileSupport.cs) cambia el Render Scale, las sombras y el post-procesado
+     de URP por reflexión. -->
 <linker>
   <assembly fullname="Unity.RenderPipelines.Universal.Runtime">
     <type fullname="UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.Bloom" preserve="all"/>
+  </assembly>
+  <assembly fullname="Unity.RenderPipelines.Core.Runtime">
+    <type fullname="UnityEngine.Rendering.Volume" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.VolumeProfile" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.VolumeComponent" preserve="all"/>
   </assembly>
 </linker>

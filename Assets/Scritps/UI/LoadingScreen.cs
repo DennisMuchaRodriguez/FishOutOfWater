@@ -48,7 +48,9 @@ public class LoadingScreen : MonoBehaviour
     {
         "El agua recarga el propulsor del traje. Sin agua, arrástrate tocando VOLAR.",
         "ESQUIVAR: empuja el joystick hacia un lado y toca el botón (o desliza el dedo sobre él hacia un lado).",
-        "Arrastra el dedo en cualquier lugar libre de la pantalla para mover la mira. Si un ave queda cerca, la mira se le pega.",
+        "Arrastra el dedo por la pantalla: a los lados gira el pez y arriba o abajo sube y baja la mira. Si un ave queda cerca, la mira se le pega.",
+        "En el aire, al soltar VOLAR el traje planea despacio: no hace falta mantenerlo apretado todo el tiempo.",
+        "¿Va lento? En AJUSTES > CONTROLES TÁCTILES baja la CALIDAD GRÁFICA (se nota al cargar el nivel).",
         "Con DISPARO AUTOMÁTICO (en AJUSTES) el traje dispara solo cuando hay un ave en la mira.",
         "Mientras aprietas DISPARAR también puedes arrastrar el dedo para apuntar.",
         "La metralleta de burbujas se recarga sola dentro del agua. Cámbiala con el botón de arriba a la derecha.",

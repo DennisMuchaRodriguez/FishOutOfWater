@@ -18,9 +18,14 @@ using UnityEngine.UI;
 //             · MISIL: encima de ESQUIVAR, a la izquierda de la munición (solo con la mejora; dice cuántos quedan).
 //  ARRIBA     · Pausa y cámara (izquierda, en la esquina del casco) y cambiar arma (derecha, con la metralleta).
 //  (El arco de munición del casco sube un poco en modo táctil: VisorAmmoHUD.TouchYOff.)
-//  MIRA       · Arrastra el dedo en cualquier lugar libre de la pantalla para moverla (como un panel táctil).
+//  MIRA       · Arrastra el dedo en cualquier lugar libre de la pantalla (o sobre DISPARAR / CARGA mientras los
+//               aprietas). Con "ARRASTRAR: GIRA EL PEZ" (de fábrica, AJUSTES) es como un juego de disparos de celular:
+//               a los lados gira el pez y arriba / abajo sube y baja la mira; la mira vuelve sola al centro de lado.
+//               Con "MUEVE LA MIRA", el dedo mueve la mira libre (como el mouse).
 //               Si un ave queda cerca de la mira, la mira se le pega (ayuda de puntería más fuerte que en la PC)
 //               y, con DISPARO AUTOMÁTICO (AJUSTES), dispara sola. Sin tocarla un rato, vuelve al centro.
+//  VUELO      · Planeo asistido (PlayerController_Base): en el aire, al soltar VOLAR el traje baja planeando en vez de
+//               caer, así no hace falta mantener VOLAR todo el tiempo.
 //
 // Los scripts del juego leen el estado estático (FireHeld, FlyDown, MoveX...) además de sus teclas de siempre: con
 // los controles apagados todo vale 0 / false y el juego funciona igual que antes. En modo táctil el mouse no dispara
@@ -61,6 +66,18 @@ public class TouchControls : MonoBehaviour
     }
 
     static TouchControls instance;
+
+    // Giro acumulado por el dedo (grados) que el pez todavía no aplicó (lo toma en su paso de física)
+    static float yawAccum;
+    public static float ConsumeYaw()
+    {
+        float y = yawAccum;
+        yawAccum = 0f;
+        return y;
+    }
+
+    // Grados que gira el pez por píxel arrastrado (300 unidades de 720 de alto = unos 60°)
+    static float YawPerPixel { get { return 0.2f / Mathf.Max(0.1f, Screen.height / 720f) * MobileSupport.AimSensitivity; } }
 
     enum Ctl { None, Stick, Aim, Fire, Charge, Fly, Turbo, Dive, Dodge, Weapon, Missile, Camera, Pause }
     enum Corner { BottomRight, TopLeft, TopRight }
@@ -382,6 +399,7 @@ public class TouchControls : MonoBehaviour
     void ClearState()
     {
         fingers.Clear();
+        yawAccum = 0f;
         MoveX = MoveY = 0f;
         FireHeld = FlyHeld = TurboHeld = DiveHeld = false;
         stickActive = false;
@@ -495,7 +513,13 @@ public class TouchControls : MonoBehaviour
                     // El panel de la mira, y DISPARAR / CARGA mientras los aprietas: arrastrar mueve la mira
                     if (delta.sqrMagnitude > 0.01f)
                     {
-                        aim = ClampAim(aim + delta * sens);
+                        if (MobileSupport.DragTurns)
+                        {
+                            // A los lados gira el pez; arriba / abajo sube y baja la mira
+                            yawAccum += delta.x * YawPerPixel;
+                            aim = ClampAim(new Vector2(aim.x, aim.y + delta.y * sens));
+                        }
+                        else aim = ClampAim(aim + delta * sens);
                         lastAimTouch = Time.unscaledTime;
                     }
                     break;
@@ -651,10 +675,16 @@ public class TouchControls : MonoBehaviour
                     aim = ClampAim(Vector2.Lerp(aim, to, 1f - Mathf.Exp(-7f * dt)));
             }
         }
-        else if (target == null && Time.unscaledTime - lastAimTouch > RecenterDelay)
+        else
         {
-            Vector2 center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-            aim = Vector2.MoveTowards(aim, center, Screen.height * 0.35f * dt);
+            // Girando con el dedo, la mira vuelve enseguida al centro de lado (el pez es el que apunta)
+            if (MobileSupport.DragTurns)
+                aim.x = Mathf.MoveTowards(aim.x, Screen.width * 0.5f, Screen.height * 1.2f * dt);
+            if (target == null && Time.unscaledTime - lastAimTouch > RecenterDelay)
+            {
+                Vector2 center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+                aim = Vector2.MoveTowards(aim, center, Screen.height * 0.35f * dt);
+            }
         }
         AutoFireNow = MobileSupport.AutoFire && target != null && shooting != null && !shooting.IsCharging;
     }
@@ -747,6 +777,7 @@ public class TouchControls : MonoBehaviour
         PlayerPrefs.Save();
         hintTimer = 8f;
         hintStick.gameObject.SetActive(true);
+        hintAim.text = MobileSupport.DragTurns ? "ARRASTRA PARA GIRAR Y APUNTAR" : "ARRASTRA AQUÍ PARA APUNTAR";
         hintAim.gameObject.SetActive(true);
     }
 }
