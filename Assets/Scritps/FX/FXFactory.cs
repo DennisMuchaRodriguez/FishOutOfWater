@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // Utilidades para crear texturas, materiales y sistemas de partículas en tiempo de ejecución.
@@ -194,17 +195,150 @@ public static class FXFactory
     }
 
     // Instancia un efecto (prefab) y lo destruye solo
+    // Efecto de un solo uso (impactos, fogonazos, chapoteos, recoger una cápsula...).
+    // OBJECT POOLING: en vez de crear y destruir un objeto en cada disparo o golpe (basura de memoria y tirones,
+    // sobre todo en el celular), se reutilizan: al terminar su tiempo se apaga y vuelve al pool de su prefab; el próximo
+    // se prende, se mueve y sus partículas arrancan de nuevo. Solo los prefabs hechos de componentes de Unity
+    // (partículas, luces, sonido, estelas): si el prefab trae scripts propios se sigue creando y destruyendo, como antes
+    // (un script podría no reiniciarse bien al reutilizarlo).
     public static GameObject SpawnOneShot(GameObject prefab, Vector3 position, Quaternion rotation, float scale = 1f, float life = 3f)
     {
         if (prefab == null) return null;
-        GameObject fx = Object.Instantiate(prefab, position, rotation);
-        if (!Mathf.Approximately(scale, 1f)) fx.transform.localScale *= scale;
-        Object.Destroy(fx, life);
-        return fx;
+        return FxPool.Spawn(prefab, position, rotation, scale, life);
     }
 
     public static Sprite SpriteFrom(Texture2D tex)
     {
         return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+    }
+}
+
+// El pool de los efectos de un solo uso (lo usa FXFactory.SpawnOneShot)
+public class FxPool : MonoBehaviour
+{
+    class Entry
+    {
+        public GameObject go;
+        public Vector3 baseScale;
+        public ParticleSystem[] systems;
+        public TrailRenderer[] trails;
+        public Stack<Entry> home;
+        public float returnAt;
+    }
+
+    const int MaxIdlePerPrefab = 24;
+
+    static FxPool clock;
+    static readonly Dictionary<GameObject, Stack<Entry>> idle = new Dictionary<GameObject, Stack<Entry>>();
+    static readonly Dictionary<GameObject, bool> poolable = new Dictionary<GameObject, bool>();
+    static readonly List<Entry> busy = new List<Entry>();
+    static readonly List<MonoBehaviour> scriptBuffer = new List<MonoBehaviour>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        clock = null;
+        idle.Clear();
+        poolable.Clear();
+        busy.Clear();
+    }
+
+    public static GameObject Spawn(GameObject prefab, Vector3 position, Quaternion rotation, float scale, float life)
+    {
+        bool canPool;
+        if (!poolable.TryGetValue(prefab, out canPool))
+        {
+            prefab.GetComponentsInChildren(true, scriptBuffer);
+            canPool = scriptBuffer.Count == 0;
+            scriptBuffer.Clear();
+            poolable[prefab] = canPool;
+        }
+        if (!canPool)
+        {
+            GameObject once = Object.Instantiate(prefab, position, rotation);
+            if (!Mathf.Approximately(scale, 1f)) once.transform.localScale *= scale;
+            Object.Destroy(once, life);
+            return once;
+        }
+
+        EnsureClock();
+        Stack<Entry> stack;
+        if (!idle.TryGetValue(prefab, out stack))
+        {
+            stack = new Stack<Entry>();
+            idle[prefab] = stack;
+        }
+
+        // Uno apagado del pool (si la escena se descargó, los viejos ya no existen: se saltan)
+        Entry e = null;
+        while (stack.Count > 0 && e == null)
+        {
+            Entry c = stack.Pop();
+            if (c.go != null) e = c;
+        }
+
+        if (e == null)
+        {
+            GameObject go = Object.Instantiate(prefab, position, rotation);
+            e = new Entry
+            {
+                go = go,
+                baseScale = go.transform.localScale,
+                systems = go.GetComponentsInChildren<ParticleSystem>(true),
+                trails = go.GetComponentsInChildren<TrailRenderer>(true),
+                home = stack
+            };
+        }
+        else
+        {
+            e.go.transform.SetPositionAndRotation(position, rotation);
+            e.go.transform.localScale = e.baseScale;
+            e.go.SetActive(true);
+            // Las partículas arrancan de cero y las estelas no unen la posición vieja con la nueva
+            foreach (ParticleSystem ps in e.systems)
+            {
+                if (ps == null) continue;
+                ps.Clear(false);
+                ps.Play(false);
+            }
+            foreach (TrailRenderer t in e.trails) if (t != null) t.Clear();
+        }
+        if (!Mathf.Approximately(scale, 1f)) e.go.transform.localScale = e.baseScale * scale;
+        e.returnAt = Time.time + life;
+        busy.Add(e);
+        return e.go;
+    }
+
+    static void EnsureClock()
+    {
+        if (clock != null) return;
+        GameObject host = new GameObject("PoolDeEfectos");
+        Object.DontDestroyOnLoad(host);
+        clock = host.AddComponent<FxPool>();
+    }
+
+    // Devuelve al pool los efectos que ya terminaron
+    void Update()
+    {
+        float now = Time.time;
+        for (int i = busy.Count - 1; i >= 0; i--)
+        {
+            Entry e = busy[i];
+            if (e.go == null)
+            {
+                busy.RemoveAt(i);
+                continue;
+            }
+            if (now < e.returnAt) continue;
+            busy[i] = busy[busy.Count - 1];
+            busy.RemoveAt(busy.Count - 1);
+            if (e.home.Count >= MaxIdlePerPrefab)
+            {
+                Destroy(e.go);
+                continue;
+            }
+            e.go.SetActive(false);
+            e.home.Push(e);
+        }
     }
 }

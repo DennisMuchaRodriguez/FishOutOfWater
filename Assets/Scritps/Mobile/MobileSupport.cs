@@ -186,8 +186,8 @@ public static class MobileSupport
 //  - Resolución dinámica: si el juego baja de ~48 cuadros por segundo, dibuja a menos resolución (Render Scale de URP)
 //    y la vuelve a subir cuando sobra. Tope: 0,65 / 0,75 / 0,85 (BAJA / MEDIA / ALTA); piso: 0,2 menos.
 //  - Sombras hasta 22 / 35 / 50 m.
-//  - Terreno: se dibuja por instancias (mucho menos trabajo para el procesador), sin sombra propia y con menos detalle
-//    lejano (triángulos, textura de lejos, pasto y árboles).
+//  - Terreno: sin sombra propia y con menos detalle lejano (triángulos, textura de lejos, pasto y árboles).
+//    (No se cambia drawInstanced: la build no trae esa variante del shader y el terreno quedaba invisible.)
 //  - Post-procesado: el bloom sin filtro de alta calidad y a un cuarto de resolución (en BAJA, sin bloom); se apagan
 //    motion blur, grano, destellos de lente, profundidad de campo, aberración y distorsión (caros y casi no se notan
 //    en una pantalla chica). Tonemapping y viñeta quedan.
@@ -254,7 +254,8 @@ public class MobilePerformance : MonoBehaviour
         foreach (Terrain t in Terrain.activeTerrains)
         {
             if (t == null) continue;
-            t.drawInstanced = true;
+            // OJO: no prender drawInstanced aquí. La escena tiene el terreno sin instancias y la build quita esa variante
+            // del shader: prendida en el celular, el terreno quedaba invisible.
             t.shadowCastingMode = ShadowCastingMode.Off;
             t.heightmapPixelError = Mathf.Max(t.heightmapPixelError, low ? 16f : high ? 6f : 10f);
             t.basemapDistance = Mathf.Min(t.basemapDistance, low ? 50f : high ? 150f : 90f);
@@ -273,11 +274,19 @@ public class MobilePerformance : MonoBehaviour
     static void TuneVolumes(int q)
     {
         System.Type volumeType = System.Type.GetType("UnityEngine.Rendering.Volume, Unity.RenderPipelines.Core.Runtime");
-        if (volumeType == null) return;
+        System.Type managerType = System.Type.GetType("UnityEngine.Rendering.VolumeManager, Unity.RenderPipelines.Core.Runtime");
+        if (volumeType == null || managerType == null) return;
         PropertyInfo profileProp = volumeType.GetProperty("profile", BindingFlags.Public | BindingFlags.Instance);
-        if (profileProp == null) return;
-        foreach (Object v in Object.FindObjectsByType(volumeType, FindObjectsSortMode.None))
+        PropertyInfo instProp = managerType.GetProperty("instance", BindingFlags.Public | BindingFlags.Static);
+        MethodInfo getVolumes = managerType.GetMethod("GetVolumes", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(LayerMask) }, null);
+        if (profileProp == null || instProp == null || getVolumes == null) return;
+        object manager = instProp.GetValue(null);
+        // Los Volume ya registrados en el VolumeManager (sin recorrer la escena)
+        System.Collections.IEnumerable volumes = manager != null ? getVolumes.Invoke(manager, new object[] { (LayerMask)(~0) }) as System.Collections.IEnumerable : null;
+        if (volumes == null) return;
+        foreach (object v in volumes)
         {
+            if (v == null) continue;
             object profile = profileProp.GetValue(v);   // copia del perfil (el archivo no cambia)
             if (profile == null) continue;
             FieldInfo compField = profile.GetType().GetField("components", BindingFlags.Public | BindingFlags.Instance);

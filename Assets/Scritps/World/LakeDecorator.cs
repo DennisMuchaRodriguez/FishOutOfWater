@@ -83,8 +83,8 @@ public class LakeDecorator : MonoBehaviour
         }
         if (lake == null) return;
         // La vista previa del editor (no se guarda en la escena) no cuenta: al jugar se genera la de verdad
-        foreach (LakeDecorator existing in FindObjectsByType<LakeDecorator>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            if ((existing.gameObject.hideFlags & HideFlags.DontSaveInEditor) == 0) return;
+        foreach (LakeDecorator existing in AllDecorators)
+            if (existing != null && (existing.gameObject.hideFlags & HideFlags.DontSaveInEditor) == 0) return;
         DecorationSet loaded = Resources.Load<DecorationSet>(ResourcePath);
         if (loaded == null) return;
 
@@ -97,14 +97,19 @@ public class LakeDecorator : MonoBehaviour
 
     // ======================= CICLO DE VIDA =======================
 
+    // Todas las decoraciones activas (para no buscarlas en la escena)
+    static readonly List<LakeDecorator> AllDecorators = new List<LakeDecorator>();
+
     void Awake()
     {
         Instance = this;
+        if (!AllDecorators.Contains(this)) AllDecorators.Add(this);
     }
 
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        AllDecorators.Remove(this);
     }
 
     void Start()
@@ -265,7 +270,7 @@ public class LakeDecorator : MonoBehaviour
     {
         if (water != null) return water;
         if (LakeVolume.Instance != null && LakeVolume.Instance.water != null) water = LakeVolume.Instance.water;
-        else water = FindFirstObjectByType<LakeWater>();
+        else water = LakeWater.First;
         return water;
     }
 
@@ -275,8 +280,6 @@ public class LakeDecorator : MonoBehaviour
         if (playerStart != null) { pos = playerStart.position; return true; }
         PlayerController_Base p = PlayerController_Base.FindLocal();
         if (p != null) { pos = p.transform.position; return true; }
-        GameObject tagged = GameObject.FindWithTag("Player");
-        if (tagged != null) { pos = tagged.transform.position; return true; }
         return false;
     }
 
@@ -965,7 +968,7 @@ public class LakeDecorator : MonoBehaviour
 
     void OnDrawGizmosSelected()
     {
-        LakeWater w = water != null ? water : FindFirstObjectByType<LakeWater>();
+        LakeWater w = water != null ? water : LakeWater.First;
         if (w == null || !w.HasData) return;
         DecorationSet s = set != null ? set : Resources.Load<DecorationSet>(ResourcePath);
         if (s == null) return;

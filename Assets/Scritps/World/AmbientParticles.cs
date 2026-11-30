@@ -67,7 +67,7 @@ public class AmbientParticles : MonoBehaviour
     void Start()
     {
         Material template = null;
-        PlayerShooting shooting = FindFirstObjectByType<PlayerShooting>();
+        PlayerShooting shooting = PlayerShooting.Instance;
         if (shooting != null) template = shooting.fxMaterialTemplate;
         lake = LakeVolume.Instance;
 

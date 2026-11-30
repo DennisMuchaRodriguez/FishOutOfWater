@@ -201,7 +201,7 @@ public class LakeAmbience : MonoBehaviour
             if (lw != null && lw.gameObject.scene == scene) { hasLake = true; break; }
         }
         if (!hasLake) return;
-        if (FindFirstObjectByType<LakeAmbience>(FindObjectsInactive.Include) != null) return;
+        if (Instance != null) return;
         GameObject go = new GameObject("AmbienteLago");
         SceneManager.MoveGameObjectToScene(go, scene);
         go.AddComponent<LakeAmbience>();
@@ -291,7 +291,7 @@ public class LakeAmbience : MonoBehaviour
     {
         if (SurvivalRun.InSurvival) return -1f;
         LevelDefinition level = null;
-        GameDirector gd = GameDirector.Instance != null ? GameDirector.Instance : FindFirstObjectByType<GameDirector>();
+        GameDirector gd = GameDirector.Instance;
         if (gd != null) level = gd.Level;
         if (level == null) level = GameSession.CurrentLevel;
         if (level == null && gd != null) level = gd.testLevel;
@@ -587,8 +587,9 @@ public class LakeAmbience : MonoBehaviour
     static Light FindSun()
     {
         if (RenderSettings.sun != null) return RenderSettings.sun;
+        // Sin buscar en toda la escena: las luces direccionales de la capa Default
         Light best = null;
-        foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+        foreach (Light l in Light.GetLights(LightType.Directional, 0))
         {
             if (l.type != LightType.Directional || !l.isActiveAndEnabled) continue;
             if (best == null || l.intensity > best.intensity) best = l;

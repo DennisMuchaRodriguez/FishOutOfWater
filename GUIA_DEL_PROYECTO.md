@@ -1717,10 +1717,33 @@ RESTABLECER (menú) también vuelve estos a los de fábrica.
   **solo horizontal** (gira entre las dos posiciones horizontales).
 - **`MobilePerformance`** (solo en el celular de verdad; en el editor no toca los archivos), según la calidad:
   resolución dinámica (si baja de ~48 cuadros por segundo dibuja a menos resolución y la sube cuando sobra), distancia
-  de sombras, terreno **dibujado por instancias** (mucho menos trabajo para el procesador) y sin sombra propia, menos
-  detalle lejano, LOD bias y post-procesado (bloom liviano; motion blur, grano, destellos de lente, profundidad de
+  de sombras, terreno sin sombra propia, menos detalle lejano, LOD bias y post-procesado (bloom liviano; motion blur, grano, destellos de lente, profundidad de
   campo, aberración y distorsión apagados). URP y los Volume se cambian por reflexión (este script no depende de esos
   paquetes); `Assets/link.xml` evita que la build los quite.
+- **No tocar `Terrain.drawInstanced` en tiempo de ejecución.** Los terrenos de la escena están guardados sin
+  instancias, así que la build no incluye esa variante del shader del terreno: prenderla en el celular dejó el terreno
+  **invisible** (pasó en una versión anterior). Si algún día se quiere el terreno por instancias, hay que marcar
+  *Draw Instanced* en cada Terrain de la escena y guardarla (así la build trae la variante).
+- **Object pooling** (nada se crea ni se destruye en cada disparo o golpe: menos basura de memoria = sin tirones):
+  - Efectos de un solo uso (`FXFactory.SpawnOneShot` → `FxPool`): impactos, fogonazos, chapoteos, cápsula recogida.
+    Al terminar se apagan y vuelven al pool de su prefab; el siguiente se prende, se mueve y sus partículas y estelas
+    arrancan de cero. Los prefabs con scripts propios se siguen creando y destruyendo (por seguridad).
+  - Disparos del jugador (`PlayerShooting` → `Projectile`): un pool por tipo (normal, cargado, burbuja; las copias del
+    cooperativo usan los mismos). Lo que se arma una sola vez (la estela, el aspecto de burbuja) se queda; el estado de
+    cada disparo se reinicia (`ResetForReuse`, `Setup`, `Launch`) y las aves que atravesó un disparo perforante vuelven
+    a chocar con él al reutilizarlo. Los disparos de los peces defensores no tienen pool (se destruyen como antes).
+  - Proyectiles de las aves (`EnemyProjectile.Fire`): un pool por tipo (escupitajo, caca, pluma, bola de agua); vuelven
+    al pool cuando su estela termina de desvanecerse.
+- **Sin búsquedas en la escena** (`FindObjectOfType`, `FindObjectsByType`, `GameObject.Find`, `FindWithTag`) en el
+  juego: se usan referencias registradas (`PlayerShooting.Instance`, `PauseMenu.Instance`, `LakeVolume.Instance`,
+  `LakeWater.First`, `PlayerController_Base.FindLocal()` con su lista de peces, `EventSystem.current`,
+  `Terrain.activeTerrains`, los Volume del `VolumeManager`). Solo quedan en herramientas del editor y en el diagnóstico
+  del terreno de las builds de desarrollo. Los misiles usan el Rigidbody y el Collider guardados de cada ave
+  (`BirdAI.Body`, `BirdAI.MainCollider`) en vez de `GetComponent` en cada cuadro, y cada disparo reutiliza la lista de
+  colliders del pez en vez de crear un arreglo nuevo.
+- **Mesh LOD activado en los 213 modelos** (`generateMeshLods: 1` en sus `.meta`; Unity 6.2+): Unity genera versiones
+  con menos triángulos y las usa sola cuando el objeto se ve chico; de cerca es el mismo modelo. La primera vez que
+  abras el proyecto reimporta los modelos (tarda unos minutos).
 - **Código**: las aves y el lago ya no usan `RaycastAll` (creaba arreglos nuevos en cada consulta: basura de memoria =
   tirones); usan un búfer fijo. En MEDIA y BAJA cada ave revisa obstáculos al frente un paso de física sí y otro no.
   El HUD del casco: el rumbo y la altitud solo arman su texto cuando cambia el número, y la munición, los medidores, la

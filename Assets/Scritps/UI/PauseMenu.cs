@@ -35,8 +35,12 @@ public class PauseMenu : MonoBehaviour
     static bool Coop { get { return CoopSession.InGame; } }
     float deathTimer;
 
+    // La pausa de la escena (sin buscarla en la escena)
+    public static PauseMenu Instance { get; private set; }
+
     void Awake()
     {
+        Instance = this;
         IsPaused = false;
         GameEnded = false;
         Time.timeScale = 1f;
@@ -479,6 +483,7 @@ public class PauseMenu : MonoBehaviour
 
     void OnDestroy()
     {
+        if (Instance == this) Instance = null;
         IsPaused = false;
         GameEnded = false;
         Time.timeScale = 1f;

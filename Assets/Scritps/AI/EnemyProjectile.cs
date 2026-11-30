@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // Proyectiles de las aves y los jefes. No usan física: avanzan solos (con gravedad si se pide) y miran si
@@ -7,6 +8,8 @@ using UnityEngine;
 //  - Pluma       (garza y reina): dardo rápido y afilado
 //  - BolaDeAgua  (pelícano jefe): bola grande en arco que explota (empuja, y en el lago aturde peces)
 // El escudo de burbuja del traje los absorbe como cualquier golpe (PlayerController_Base.TakeHit).
+// OBJECT POOLING: no se crean ni destruyen en cada disparo. Hay un pool por tipo: el aspecto (plano, pluma, estela)
+// se arma una sola vez por objeto y al terminar (y desvanecerse la estela) se apaga y vuelve a su pool.
 public class EnemyProjectile : MonoBehaviour
 {
     public enum Kind { Escupitajo, Caca, Pluma, BolaDeAgua }
@@ -32,16 +35,56 @@ public class EnemyProjectile : MonoBehaviour
     static Material template;
     static Material waterMat, poopMat, featherMat, trailMat;
 
+    // ---- Pool por tipo ----
+    const int MaxIdle = 24;
+    static readonly Stack<EnemyProjectile>[] idle =
+        { new Stack<EnemyProjectile>(), new Stack<EnemyProjectile>(), new Stack<EnemyProjectile>(), new Stack<EnemyProjectile>() };
+    float releaseAt;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetPool()
+    {
+        foreach (Stack<EnemyProjectile> s in idle) s.Clear();
+        template = null;
+        waterMat = poopMat = featherMat = trailMat = null;
+    }
+
     // Dispara un proyectil desde 'from' con la velocidad indicada
     public static EnemyProjectile Fire(Kind kind, Vector3 from, Vector3 velocity, float damage, PlayerController_Base target)
     {
-        GameObject go = new GameObject("Proyectil_" + kind);
-        go.transform.position = from;
-        EnemyProjectile p = go.AddComponent<EnemyProjectile>();
-        p.Setup(kind, velocity, damage, target);
+        // Uno apagado del mismo tipo (los de una escena ya descargada no existen: se saltan)
+        EnemyProjectile p = null;
+        Stack<EnemyProjectile> stack = idle[(int)kind];
+        while (stack.Count > 0 && p == null) p = stack.Pop();
+        if (p == null)
+        {
+            GameObject go = new GameObject("Proyectil_" + kind);
+            go.transform.position = from;
+            p = go.AddComponent<EnemyProjectile>();
+            p.Build(kind);
+        }
+        else
+        {
+            p.transform.position = from;
+            p.gameObject.SetActive(true);
+        }
+        p.Launch(velocity, damage, target);
         // Cooperativo: los demás jugadores lo ven (en sus pantallas no hace daño: el golpe lo decide el anfitrión)
         CoopGame.NotifyEnemyProjectile(kind, from, velocity);
         return p;
+    }
+
+    // Vuelve al pool (apagado)
+    void Release()
+    {
+        Stack<EnemyProjectile> stack = idle[(int)kind];
+        if (stack.Count >= MaxIdle)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        gameObject.SetActive(false);
+        stack.Push(this);
     }
 
     // Velocidad para llegar a 'to' en 'time' segundos con gravedad g (tiro en arco)
@@ -62,12 +105,10 @@ public class EnemyProjectile : MonoBehaviour
         return 0f;
     }
 
-    void Setup(Kind k, Vector3 v, float dmg, PlayerController_Base target)
+    // Una vez por objeto: tipo, materiales y aspecto
+    void Build(Kind k)
     {
         kind = k;
-        velocity = v;
-        damage = dmg;
-        player = target;
         gravity = GravityOf(k);
         MakeMaterials();
 
@@ -98,12 +139,33 @@ public class EnemyProjectile : MonoBehaviour
                 Trail(new Color(0.6f, 0.9f, 1f, 0.7f), 0.8f, 0.3f);
                 break;
         }
+    }
+
+    // En cada disparo (nuevo o sacado del pool): el estado desde cero
+    void Launch(Vector3 v, float dmg, PlayerController_Base target)
+    {
+        velocity = v;
+        damage = dmg;
+        player = target;
+        age = 0f;
+        done = false;
+        if (visual != null) visual.gameObject.SetActive(true);
+        if (trail != null)
+        {
+            trail.Clear();
+            trail.emitting = true;
+        }
         Orient();
     }
 
     void Update()
     {
-        if (done) return;
+        if (done)
+        {
+            // Esperando a que la estela se desvanezca para volver al pool
+            if (Time.time >= releaseAt) Release();
+            return;
+        }
         float dt = Time.deltaTime;
         age += dt;
         if (age > Lifetime) { Finish(); return; }
@@ -225,11 +287,11 @@ public class EnemyProjectile : MonoBehaviour
         if (visual != null) visual.gameObject.SetActive(false);
         if (trail != null)
         {
-            // La estela termina de desvanecerse sola
+            // La estela termina de desvanecerse sola; después vuelve al pool
             trail.emitting = false;
-            Destroy(gameObject, trail.time + 0.1f);
+            releaseAt = Time.time + trail.time + 0.1f;
         }
-        else Destroy(gameObject);
+        else releaseAt = Time.time;
     }
 
     static float SegmentDistance(Vector3 a, Vector3 b, Vector3 p)
@@ -246,7 +308,7 @@ public class EnemyProjectile : MonoBehaviour
         if (waterMat != null) return;
         if (template == null)
         {
-            PlayerShooting ps = FindFirstObjectByType<PlayerShooting>();
+            PlayerShooting ps = PlayerShooting.Instance;
             if (ps != null) template = ps.fxMaterialTemplate;
         }
         waterMat = FXFactory.ParticleMaterial(template, FXFactory.SoftDot, new Color(0.55f, 0.9f, 1f, 1f));

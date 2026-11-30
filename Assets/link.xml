@@ -8,6 +8,7 @@
   </assembly>
   <assembly fullname="Unity.RenderPipelines.Core.Runtime">
     <type fullname="UnityEngine.Rendering.Volume" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.VolumeManager" preserve="all"/>
     <type fullname="UnityEngine.Rendering.VolumeProfile" preserve="all"/>
     <type fullname="UnityEngine.Rendering.VolumeComponent" preserve="all"/>
   </assembly>

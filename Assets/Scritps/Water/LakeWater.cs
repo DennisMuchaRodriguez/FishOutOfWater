@@ -19,6 +19,8 @@ using UnityEngine;
 public class LakeWater : MonoBehaviour
 {
     public static readonly List<LakeWater> All = new List<LakeWater>();
+    // El agua del lago (la primera registrada): sin buscar en la escena
+    public static LakeWater First { get { return All.Count > 0 ? All[0] : null; } }
 
     [Header("Forma del lago")]
     [Tooltip("Tamaño de cada celda de la malla (m). Más pequeño = más detalle y más polígonos")]

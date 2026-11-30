@@ -70,7 +70,7 @@ public class HomingMissile : MonoBehaviour
         if (target != null && age > 0.12f)
         {
             Vector3 aim = target.transform.position;
-            Rigidbody trb = target.GetComponent<Rigidbody>();
+            Rigidbody trb = target.Body;
             if (trb != null)
             {
                 float lead = Mathf.Clamp(Vector3.Distance(pos, aim) / Mathf.Max(1f, speed), 0f, 0.6f);
@@ -97,7 +97,7 @@ public class HomingMissile : MonoBehaviour
         foreach (BirdAI b in BirdAI.All)
         {
             if (b == null || !b.IsAlive) continue;
-            Collider c = b.GetComponent<Collider>();
+            Collider c = b.MainCollider;
             if (c == null) continue;
             if ((c.ClosestPoint(pos) - pos).sqrMagnitude < 0.6f * 0.6f)
             {

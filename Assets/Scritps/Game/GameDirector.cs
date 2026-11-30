@@ -211,7 +211,7 @@ public partial class GameDirector : MonoBehaviour
     {
         if (player == null) player = PlayerController_Base.FindLocal();
 
-        if (lake == null) lake = FindFirstObjectByType<LakeVolume>();
+        if (lake == null) lake = LakeVolume.Instance;
         if (lake == null) lake = gameObject.AddComponent<LakeVolume>();
         lake.Recalculate();
 
@@ -387,7 +387,7 @@ public partial class GameDirector : MonoBehaviour
                 Banner?.Invoke("¡CAZARON DEMASIADOS PECES!", "Llegaste a la oleada " + Mathf.Max(1, CurrentWave) +
                                "  //  Récord: " + SaveSystem.BestSurvivalWave + " oleadas", Danger);
             Music.PlayEnd(false);
-            PauseMenu over = FindFirstObjectByType<PauseMenu>();
+            PauseMenu over = PauseMenu.Instance;
             if (over != null) over.ShowEndScreen(false);
             return;
         }
@@ -405,7 +405,7 @@ public partial class GameDirector : MonoBehaviour
         Banner?.Invoke(title, sub, victory ? Cyan : Danger);
         Music.PlayEnd(victory);
 
-        PauseMenu menu = FindFirstObjectByType<PauseMenu>();
+        PauseMenu menu = PauseMenu.Instance;
         if (menu != null) menu.ShowEndScreen(victory);
     }
 
@@ -917,7 +917,7 @@ public partial class GameDirector : MonoBehaviour
 
     WaveCinematic.Anchor PreviewAnchor()
     {
-        LakeVolume l = lake != null ? lake : FindFirstObjectByType<LakeVolume>();
+        LakeVolume l = lake != null ? lake : LakeVolume.Instance;
         Vector3 center = transform.position;
         if (l != null) center = l.water != null && l.water.HasData ? l.water.Centroid : l.transform.position;
         Vector3 p = player != null ? player.transform.position : center;

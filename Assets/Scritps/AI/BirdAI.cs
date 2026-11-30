@@ -144,6 +144,18 @@ public partial class BirdAI : MonoBehaviour
     float patrolHeight;
     float groundCacheY = float.NegativeInfinity;
     int avoidTick;
+    // Referencias guardadas (los misiles las piden por cada ave en cada cuadro: sin GetComponent repetido)
+    Collider mainCollider;
+    bool colliderCached;
+    public Collider MainCollider
+    {
+        get
+        {
+            if (!colliderCached) { mainCollider = GetComponent<Collider>(); colliderCached = true; }
+            return mainCollider;
+        }
+    }
+    public Rigidbody Body { get { return rb != null ? rb : (rb = GetComponent<Rigidbody>()); } }
     // Búfer compartido para los rayos (todas las aves usan el mismo: Unity corre esto en un solo hilo)
     static readonly RaycastHit[] RayBuffer = new RaycastHit[32];
     float groundCacheTimer;

@@ -132,7 +132,7 @@ public class HitFX : MonoBehaviour
     void Build()
     {
         Material template = null;
-        PlayerShooting ps = FindFirstObjectByType<PlayerShooting>();
+        PlayerShooting ps = PlayerShooting.Instance;
         if (ps != null) template = ps.fxMaterialTemplate;
 
         feathers = FXFactory.CreateParticleSystem("Plumas", transform, FXFactory.ParticleMaterialAlpha(template, FeatherTexture(), Color.white));

@@ -27,7 +27,7 @@ public class LakeVolume : MonoBehaviour
     void Awake()
     {
         Instance = this;
-        if (water == null) water = FindFirstObjectByType<LakeWater>();
+        if (water == null) water = LakeWater.First;
     }
 
     void Start()
@@ -39,7 +39,7 @@ public class LakeVolume : MonoBehaviour
     public void Recalculate()
     {
         computed = true;
-        if (water == null) water = FindFirstObjectByType<LakeWater>();
+        if (water == null) water = LakeWater.First;
         if (water == null) return;
         water.EnsureBuilt();
         Center = water.Centroid;

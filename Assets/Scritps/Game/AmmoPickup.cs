@@ -57,7 +57,7 @@ public class AmmoPickup : MonoBehaviour
     {
         if (shotSearched) return shotMaterial;
         shotSearched = true;
-        PlayerShooting s = FindFirstObjectByType<PlayerShooting>();
+        PlayerShooting s = PlayerShooting.Instance;
         if (s != null && s.projectilePrefab != null)
         {
             MeshRenderer mr = s.projectilePrefab.GetComponentInChildren<MeshRenderer>();
@@ -192,7 +192,7 @@ public class AmmoPickup : MonoBehaviour
 
     void Attract(float dt)
     {
-        if (magnetTarget == null) magnetTarget = FindFirstObjectByType<PlayerShooting>();
+        if (magnetTarget == null) magnetTarget = PlayerShooting.Instance;
         if (magnetTarget == null || !magnetTarget.enabled || !magnetTarget.WantsAmmo) return;
         Vector3 target = magnetTarget.transform.position;
         float range = pickupRadius * MagnetMultiplier;

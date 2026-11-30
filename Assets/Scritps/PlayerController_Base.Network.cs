@@ -37,8 +37,12 @@ public partial class PlayerController_Base
         ProxyCurrent = null;
     }
 
+    // Todos los peces (el propio y los representantes de los compañeros), sin buscarlos en la escena
+    static readonly System.Collections.Generic.List<PlayerController_Base> AllPlayers = new System.Collections.Generic.List<PlayerController_Base>();
+
     void Awake()
     {
+        if (!AllPlayers.Contains(this)) AllPlayers.Add(this);
         if (spawningProxy)
         {
             IsNetworkProxy = true;
@@ -50,6 +54,7 @@ public partial class PlayerController_Base
     void OnDestroy()
     {
         if (Local == this) Local = null;
+        AllPlayers.Remove(this);
     }
 
     // Crea el representante de un compañero en 'go' (sin cámara, sin física, sin teclas)
@@ -68,7 +73,7 @@ public partial class PlayerController_Base
     public static PlayerController_Base FindLocal()
     {
         if (Local != null) return Local;
-        foreach (PlayerController_Base p in FindObjectsByType<PlayerController_Base>(FindObjectsSortMode.None))
+        foreach (PlayerController_Base p in AllPlayers)
             if (p != null && !p.IsNetworkProxy) return p;
         return null;
     }

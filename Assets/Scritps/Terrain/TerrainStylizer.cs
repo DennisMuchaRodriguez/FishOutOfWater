@@ -70,15 +70,16 @@ public class TerrainStylizer : MonoBehaviour
 
     void Awake()
     {
+#if UNITY_EDITOR
         if (!paintOnPlay || !LayersReady()) return;
-        // (FindObjectsByType y no Terrain.activeTerrains: en Awake puede que no todos estén registrados aún)
+        // (FindObjectsByType y no Terrain.activeTerrains: en Awake puede que no todos estén registrados aún. Solo en el
+        // editor: en la build esto se revisa en Start, sin recorrer la escena)
         Terrain[] terrains = FindObjectsByType<Terrain>(FindObjectsSortMode.None);
         if (terrains == null || terrains.Length == 0) return;
         bool any = false;
         foreach (Terrain t in terrains) if (t != null && t.terrainData != null && !AlreadyPainted(t.terrainData)) any = true;
         if (!any) return;
 
-#if UNITY_EDITOR
         // Copias: así el Play nunca modifica los archivos del proyecto
         foreach (Terrain t in terrains)
         {
@@ -89,29 +90,38 @@ public class TerrainStylizer : MonoBehaviour
             TerrainCollider col = t.GetComponent<TerrainCollider>();
             if (col != null) col.terrainData = copy;
         }
-#else
-        // En la build el terreno ya viene pintado (TerrainBuildPaint lo pinta y lo guarda antes de cada build). Si
-        // aun así llega sin pintar, se pinta el TerrainData cargado, sin copiarlo: en la build no hay archivos que
-        // cuidar, y un terreno con su TerrainData cambiado por una copia puede no dibujarse (se ve el cielo y los
-        // árboles flotando, aunque se choca con él)
-        Debug.LogWarning("TerrainStylizer: el terreno no venía pintado en la build; se pinta al cargar. " +
-                         "Para que venga pintado: Herramientas > Terreno > Pintar terreno (permanente) y vuelve a hacer la build.");
-#endif
         PaintAll(terrains);
+#endif
     }
 
 #if !UNITY_EDITOR
-    // Build: deja en Player.log cómo quedó cada terreno (si algún día no se ve, ahí está el motivo)
+    // Build: el terreno ya viene pintado (TerrainBuildPaint lo pinta y lo guarda antes de cada build). Red de seguridad:
+    // si aun así llega sin pintar, se pinta el TerrainData cargado, sin copiarlo (en la build no hay archivos que cuidar,
+    // y un terreno con su TerrainData cambiado por una copia puede no dibujarse). En Start todos los terrenos ya están
+    // registrados en Terrain.activeTerrains: no hace falta recorrer la escena.
     void Start()
     {
-        LogTerrains("al empezar");
+        if (paintOnPlay && LayersReady())
+        {
+            Terrain[] terrains = Terrain.activeTerrains;
+            bool any = false;
+            foreach (Terrain t in terrains) if (t != null && t.terrainData != null && !AlreadyPainted(t.terrainData)) any = true;
+            if (any)
+            {
+                Debug.LogWarning("TerrainStylizer: el terreno no venía pintado en la build; se pinta al cargar. " +
+                                 "Para que venga pintado: Herramientas > Terreno > Pintar terreno (permanente) y vuelve a hacer la build.");
+                PaintAll(terrains);
+            }
+        }
+        // Diagnóstico del terreno en Player.log: solo en las builds de desarrollo
+        if (Debug.isDebugBuild) LogTerrains("al empezar");
     }
 #endif
 
     // Estado de dibujo de todos los terrenos (activo, dibuja, datos, capas, material y si la cámara ve su capa)
     public static void LogTerrains(string when)
     {
-        Terrain[] all = FindObjectsByType<Terrain>(FindObjectsSortMode.None);
+        Terrain[] all = Terrain.activeTerrains;
         Camera cam = Camera.main;
         System.Text.StringBuilder sb = new System.Text.StringBuilder();
         sb.Append("TerrainStylizer (").Append(when).Append("): ").Append(all.Length).Append(" terrenos");
@@ -209,8 +219,14 @@ public class TerrainStylizer : MonoBehaviour
     Transform FindWater()
     {
         if (water != null) return water;
-        GameObject go = GameObject.Find("Lago_Agua");
+        LakeWater w = LakeWater.First;
+        if (w != null) return w.transform;
+#if UNITY_EDITOR
+        GameObject go = GameObject.Find("Lago_Agua");   // solo en el editor (por si el agua aún no se registró)
         return go != null ? go.transform : null;
+#else
+        return null;
+#endif
     }
 
     // Altura del mundo en (x, z): la del terreno más alto que cubre ese punto (NaN si ninguno)

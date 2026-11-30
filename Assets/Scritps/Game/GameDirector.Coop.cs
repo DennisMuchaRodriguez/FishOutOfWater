@@ -154,7 +154,7 @@ public partial class GameDirector
         SaveSystem.Save();
         Banner?.Invoke("FIN DE LA PARTIDA", "Llegaron a la oleada " + Mathf.Max(1, wave) + "  //  " + wavesCleared + " superadas", Danger);
         Music.PlayEnd(false);
-        PauseMenu menu = FindFirstObjectByType<PauseMenu>();
+        PauseMenu menu = PauseMenu.Instance;
         if (menu != null) menu.ShowEndScreen(false);
     }
 }

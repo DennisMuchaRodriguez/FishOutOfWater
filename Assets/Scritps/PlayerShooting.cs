@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class PlayerShooting : MonoBehaviour
@@ -422,8 +423,75 @@ public class PlayerShooting : MonoBehaviour
         }
     }
 
+    // El disparador del jugador de esta computadora (sin buscarlo en la escena)
+    public static PlayerShooting Instance { get; private set; }
+
+    // ---- OBJECT POOLING de los disparos (normal, cargado y burbuja; las copias del cooperativo también) ----
+    // En vez de crear y destruir un proyectil en cada disparo (la metralleta dispara 10 por segundo), se reutilizan.
+    const int KindNormal = 0, KindCharged = 1, KindBubble = 2;
+    const int MaxIdleProjectiles = 40;
+    readonly Stack<Projectile>[] projectilePool = { new Stack<Projectile>(), new Stack<Projectile>(), new Stack<Projectile>() };
+    readonly List<Collider> playerColliders = new List<Collider>();
+    Vector3 prefabScale = Vector3.one;
+    bool prefabScaleRead;
+
+    // Un proyectil listo (prendido, en su lugar y con el estado de un disparo nuevo). null si el prefab no tiene Projectile
+    Projectile TakeProjectile(int kind, Vector3 position, Quaternion rotation, float scaleFactor)
+    {
+        if (projectilePrefab == null || projectilePrefab.GetComponent<Projectile>() == null) return null;
+        if (!prefabScaleRead)
+        {
+            prefabScale = projectilePrefab.transform.localScale;
+            prefabScaleRead = true;
+        }
+        Stack<Projectile> stack = projectilePool[kind];
+        Projectile p = null;
+        while (stack.Count > 0 && p == null) p = stack.Pop();
+        if (p == null)
+        {
+            GameObject go = Instantiate(projectilePrefab, position, rotation);
+            p = go.GetComponent<Projectile>();
+            p.pool = this;
+            p.poolKind = kind;
+        }
+        else
+        {
+            p.ResetForReuse();
+            p.transform.SetPositionAndRotation(position, rotation);
+            p.gameObject.SetActive(true);
+        }
+        p.transform.localScale = prefabScale * scaleFactor;
+        return p;
+    }
+
+    // Lo llama el proyectil al terminar
+    public void ReturnProjectile(Projectile p)
+    {
+        if (p == null) return;
+        Rigidbody body = p.GetComponent<Rigidbody>();
+        if (body != null && !body.isKinematic)
+        {
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+        }
+        Stack<Projectile> stack = projectilePool[Mathf.Clamp(p.poolKind, 0, 2)];
+        if (stack.Count >= MaxIdleProjectiles)
+        {
+            Destroy(p.gameObject);
+            return;
+        }
+        p.gameObject.SetActive(false);
+        stack.Push(p);
+    }
+
+    void Awake()
+    {
+        Instance = this;
+    }
+
     void OnDestroy()
     {
+        if (Instance == this) Instance = null;
         if (bubbleTrail != null) Destroy(bubbleTrail.gameObject);
     }
 
@@ -461,12 +529,17 @@ public class PlayerShooting : MonoBehaviour
             direction = Quaternion.AngleAxis(r.x, Vector3.up) * Quaternion.AngleAxis(r.y, right.normalized) * direction;
         }
 
-        // PASO 3: Crear proyectil
-        GameObject projectile = Instantiate(projectilePrefab, firePoint.position, Quaternion.LookRotation(direction));
-        if (charged) projectile.transform.localScale *= chargedScale;
-        else if (bubble) projectile.transform.localScale *= bubbleScale;
+        // PASO 3: Sacar un proyectil del pool (o crearlo si no hay uno libre)
+        int kind = charged ? KindCharged : (bubble ? KindBubble : KindNormal);
+        Projectile proj = TakeProjectile(kind, firePoint.position, Quaternion.LookRotation(direction),
+                                         charged ? chargedScale : (bubble ? bubbleScale : 1f));
+        GameObject projectile = proj != null ? proj.gameObject : Instantiate(projectilePrefab, firePoint.position, Quaternion.LookRotation(direction));
+        if (proj == null)
+        {
+            if (charged) projectile.transform.localScale *= chargedScale;
+            else if (bubble) projectile.transform.localScale *= bubbleScale;
+        }
 
-        Projectile proj = projectile.GetComponent<Projectile>();
         if (proj != null)
         {
             int dmg = charged ? Mathf.RoundToInt(proj.damage * chargedDamageMultiplier) : proj.damage;
@@ -483,18 +556,21 @@ public class PlayerShooting : MonoBehaviour
         {
             rb.useGravity = false;
             rb.linearVelocity = direction * shotSpeed;
+            rb.angularVelocity = Vector3.zero;
         }
         ShotFired?.Invoke(firePoint.position, direction, shotSpeed);
 
-        // Ignorar colisión con el jugador
+        // Ignorar colisión con el jugador (la lista se reutiliza: no crea un arreglo nuevo en cada disparo)
         Collider projectileCollider = projectile.GetComponent<Collider>();
         if (projectileCollider != null)
         {
-            foreach (Collider c in GetComponentsInChildren<Collider>())
+            GetComponentsInChildren(playerColliders);
+            foreach (Collider c in playerColliders)
             {
                 Physics.IgnoreCollision(projectileCollider, c);
             }
         }
+        if (proj != null && proj.pool != null) proj.Launch();
 
         // Efectos del disparo
         FXFactory.SpawnOneShot(muzzleFlashPrefab, firePoint.position, Quaternion.LookRotation(direction), charged ? 0.8f : (bubble ? 0.18f : 0.35f), 2f);
@@ -514,9 +590,9 @@ public class PlayerShooting : MonoBehaviour
     {
         if (projectilePrefab == null) return null;
         Vector3 dir = velocity.sqrMagnitude > 0.01f ? velocity.normalized : Vector3.forward;
-        GameObject projectile = Instantiate(projectilePrefab, position, Quaternion.LookRotation(dir));
+        Projectile proj = TakeProjectile(charged ? KindCharged : (bubble ? KindBubble : KindNormal), position, Quaternion.LookRotation(dir), 1f);
+        GameObject projectile = proj != null ? proj.gameObject : Instantiate(projectilePrefab, position, Quaternion.LookRotation(dir));
         if (scale > 0.01f) projectile.transform.localScale = Vector3.one * scale;
-        Projectile proj = projectile.GetComponent<Projectile>();
         if (proj != null)
         {
             proj.IsReplica = true;
@@ -529,10 +605,14 @@ public class PlayerShooting : MonoBehaviour
             body.useGravity = false;
             body.linearVelocity = velocity;
         }
-        // No choca con el pez de este jugador
+        // No choca con el pez de este jugador (lista reutilizada: sin arreglos nuevos)
         Collider projectileCollider = projectile.GetComponent<Collider>();
         if (projectileCollider != null)
-            foreach (Collider c in GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(projectileCollider, c);
+        {
+            GetComponentsInChildren(playerColliders);
+            foreach (Collider c in playerColliders) Physics.IgnoreCollision(projectileCollider, c);
+        }
+        if (proj != null && proj.pool != null) proj.Launch();
         if (!bubble) Sfx.Play(Sonido.Disparo, position, charged ? 0.6f : 0.35f, charged ? 0.8f : 1.1f, 8f, 0.08f, 0.05f);
         return proj;
     }

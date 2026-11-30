@@ -56,13 +56,20 @@ public class GameAudio : MonoBehaviour
         ambience = Sfx.Loop(Sonido.AmbienteLago, transform, 0.35f, 3f, false);
         underwater = Sfx.Loop(Sonido.AmbienteSubacuatico, transform, 0f, 3f, false);
 
-        AudioListener listener = FindFirstObjectByType<AudioListener>();
-        if (listener != null)
-        {
-            muffle = listener.GetComponent<AudioLowPassFilter>();
-            if (muffle == null) muffle = listener.gameObject.AddComponent<AudioLowPassFilter>();
-            muffle.cutoffFrequency = 22000f;
-        }
+        HookListener();
+    }
+
+    // El filtro de "bajo el agua" va en el AudioListener (en la cámara del jugador). Sin buscar en la escena: la
+    // cámara del pez (o la principal). Si todavía no está lista, se reintenta en Update.
+    void HookListener()
+    {
+        if (muffle != null) return;
+        Camera cam = player != null && player.PlayerCamera != null ? player.PlayerCamera : Camera.main;
+        AudioListener listener = cam != null ? cam.GetComponent<AudioListener>() : null;
+        if (listener == null) return;
+        muffle = listener.GetComponent<AudioLowPassFilter>();
+        if (muffle == null) muffle = listener.gameObject.AddComponent<AudioLowPassFilter>();
+        muffle.cutoffFrequency = 22000f;
     }
 
     void OnDestroy()
@@ -119,6 +126,7 @@ public class GameAudio : MonoBehaviour
     void Update()
     {
         if (player == null) return;
+        if (muffle == null && Time.frameCount % 15 == 0) HookListener();
         float dt = Time.deltaTime;
         bool paused = PauseMenu.IsPaused;
 
