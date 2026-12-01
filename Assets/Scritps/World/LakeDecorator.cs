@@ -167,6 +167,7 @@ public class LakeDecorator : MonoBehaviour
         Vector3 pp;
         c.hasPlayer = ResolvePlayer(out pp);
         c.playerPos = pp;
+        c.useCells = Application.isPlaying && MobileSupport.DecorCellRadius > 0f;
         c.sway = GetComponent<DecorationSway>();
         if (c.sway == null) c.sway = gameObject.AddComponent<DecorationSway>();
         ApplySwaySettings(s);
@@ -201,6 +202,7 @@ public class LakeDecorator : MonoBehaviour
             report.Append(e.name).Append(": ").Append(placed).Append('\n');
         }
         PlacedCount = total;
+        if (c.useCells) SetupCells(c);
 
         if (missing.Count > 0)
         {
@@ -329,6 +331,9 @@ public class LakeDecorator : MonoBehaviour
         public float maxRadius;
         public Dictionary<int, List<Vector2>> spots = new Dictionary<int, List<Vector2>>();
         public Dictionary<DecorZone, Transform> groups = new Dictionary<DecorZone, Transform>();
+        // Celular: cada objeto va en una celda de la rejilla (DecorationCells prende solo las de cerca de la cámara)
+        public bool useCells;
+        public Dictionary<long, Transform> cells = new Dictionary<long, Transform>();
     }
 
     const float HashCell = 4f;
@@ -715,7 +720,7 @@ public class LakeDecorator : MonoBehaviour
             y = ground - e.sinkOffset * scale - slopeSink;
         }
 
-        GameObject go = Spawn(e.prefab, parent);
+        GameObject go = Spawn(e.prefab, c.useCells ? Cell(c, e.zone, x, z) : parent);
         go.name = e.name;
         go.transform.SetPositionAndRotation(new Vector3(x, y, z), rot);
         go.transform.localScale = e.prefab.transform.localScale * (scale * e.modelScale);
@@ -768,6 +773,29 @@ public class LakeDecorator : MonoBehaviour
         if (!Application.isPlaying && !previewOnly) Undo.RegisterCreatedObjectUndo(go, "Generar decoración");
 #endif
         return g;
+    }
+
+    // ---- Celdas (celular): lo que el jugador no tiene cerca no se procesa ni se dibuja ----
+    const float CellSize = 40f;
+
+    Transform Cell(Ctx c, DecorZone zone, float x, float z)
+    {
+        int cx = Mathf.FloorToInt(x / CellSize), cz = Mathf.FloorToInt(z / CellSize);
+        long key = ((long)zone << 48) | ((long)(cx + 32768) << 24) | (long)(cz + 32768);
+        Transform t;
+        if (c.cells.TryGetValue(key, out t) && t != null) return t;
+        GameObject go = new GameObject("Celda_" + cx + "_" + cz);
+        go.transform.SetParent(Group(c, zone), false);
+        t = go.transform;
+        c.cells[key] = t;
+        return t;
+    }
+
+    void SetupCells(Ctx c)
+    {
+        DecorationCells dc = GetComponent<DecorationCells>();
+        if (dc == null) dc = gameObject.AddComponent<DecorationCells>();
+        dc.Init(c.cells.Values, CellSize, MobileSupport.DecorCellRadius);
     }
 
     static List<Vector2> GetSpots(Ctx c, int group, List<int> cand)

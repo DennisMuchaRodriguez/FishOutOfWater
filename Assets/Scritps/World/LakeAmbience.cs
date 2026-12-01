@@ -256,7 +256,9 @@ public class LakeAmbience : MonoBehaviour
             }
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = fogDensity;
+            // Celular: un poco más de niebla, la justa para que lo lejano ya esté fundido con el horizonte donde la
+            // cámara deja de dibujar (MobileSupport.FarClip). En la PC MinFogDensity es 0: igual que siempre
+            RenderSettings.fogDensity = Mathf.Max(fogDensity, MobileSupport.MinFogDensity);
             RenderSettings.fogColor = c;
         }
 

@@ -192,6 +192,20 @@ public class HelmetVisorHUD : MonoBehaviour
         if (player == null) player = PlayerController_Base.FindLocal();
         if (shooting == null && player != null) shooting = player.GetComponent<PlayerShooting>();
         BuildAll();
+        OptimizeForMobile();
+    }
+
+    // Celular (calidad MEDIA o BAJA): la interfaz se dibuja a resolución completa (no le afecta el Render Scale), así
+    // que cada capa transparente que cubre la pantalla cuesta un relleno entero. Se quitan las dos puramente
+    // decorativas (líneas de escaneo y reflejo del cristal, al 5-7 %) y lo que está en alfa 0 (el tinte de agua fuera
+    // del agua, grietas sin daño, destellos apagados) deja de dibujarse. El marco, el tinte bajo el agua, las grietas y
+    // el brillo del borde se siguen viendo igual.
+    void OptimizeForMobile()
+    {
+        if (MobileSupport.Quality >= MobileSupport.High || previewMode) return;
+        if (scanlines != null) scanlines.gameObject.SetActive(false);
+        if (reflection != null) reflection.gameObject.SetActive(false);
+        foreach (CanvasRenderer cr in GetComponentsInChildren<CanvasRenderer>(true)) cr.cullTransparentMesh = true;
     }
 
     // Arma todo el casco: lo usa el juego (Start) y la vista previa del editor (BuildPreview)

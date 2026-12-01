@@ -101,7 +101,8 @@ public static class MobileSupport
             if (!IsHandheld) return High;
             int q = QualitySetting;
             if (q != 0) return q;
-            return SystemInfo.systemMemorySize > 0 && SystemInfo.systemMemorySize < 3500 ? Low : Medium;
+            // AUTO: MEDIA solo en celulares con bastante memoria (8 GB o más); en los demás, BAJA
+            return SystemInfo.systemMemorySize >= 7500 ? Medium : Low;
         }
     }
 
@@ -112,8 +113,8 @@ public static class MobileSupport
     }
 
     // Decoración del lago: plantas chicas (pasto, flores, juncos, algas...) y grandes (árboles, rocas, arbustos)
-    public static float DecorSmallScale { get { return ByQuality(0.22f, 0.45f, 1f); } }
-    public static float DecorLargeScale { get { return ByQuality(0.55f, 0.75f, 1f); } }
+    public static float DecorSmallScale { get { return ByQuality(0.15f, 0.35f, 1f); } }
+    public static float DecorLargeScale { get { return ByQuality(0.45f, 0.65f, 1f); } }
     // Multiplica el tamaño en pantalla bajo el que una planta se deja de dibujar (más alto = se apaga antes)
     public static float DecorCullScale { get { return ByQuality(2.3f, 1.6f, 1f); } }
     // Sombras de la decoración: árboles desde MEDIA, arbustos y rocas chicas solo en ALTA
@@ -128,8 +129,25 @@ public static class MobileSupport
     // Luces puntuales de efectos (cápsulas de munición, fogonazo...): en BAJA se apagan (el brillo queda)
     public static bool EffectLights { get { return Quality >= Medium; } }
     // Render Scale máximo, distancia de sombras (m) y detalle del terreno
-    public static float MaxRenderScale { get { return ByQuality(0.65f, 0.75f, 0.85f); } }
-    public static float ShadowDistance { get { return ByQuality(22f, 35f, 50f); } }
+    public static float MaxRenderScale { get { return ByQuality(0.6f, 0.7f, 0.85f); } }
+    public static float ShadowDistance { get { return ByQuality(0f, 30f, 50f); } }
+
+    // ---- Lo que no se ve, no se procesa ----
+    // Hasta dónde dibuja la cámara del lago (m; 0 = como esté). La niebla se ajusta (MinFogDensity) para que lo lejano
+    // ya esté fundido con el horizonte antes del corte: no se ve "aparecer" el terreno.
+    public static float FarClip { get { return Quality >= High ? 0f : Quality == Medium ? 420f : 300f; } }
+    // Niebla mínima (exponencial al cuadrado) para que en FarClip quede ~6 % visible: (d · densidad)² = 2,8
+    public static float MinFogDensity { get { float f = FarClip; return f > 0f ? 1.67f / f : 0f; } }
+    // Decoración por celdas: solo se prenden las celdas de alrededor de la cámara (m; 0 = todas, como en la PC)
+    public static float DecorCellRadius { get { return Quality >= High ? 0f : Quality == Medium ? 200f : 150f; } }
+    // Sombras del sol: en BAJA no hay (ni se dibuja el mapa de sombras)
+    public static bool SunShadows { get { return Quality >= Medium; } }
+    // Nubes del cielo livianas (menos ruido por píxel en toda la pantalla)
+    public static bool CloudLite { get { return Quality < High; } }
+    // Animaciones: las aves y peces que no se ven no mueven sus huesos
+    public static bool CullAnimations { get { return Quality < High; } }
+    // Física y la IA de aves y peces: pasos por segundo (en la PC, los 50 del proyecto)
+    public static float FixedStep { get { return Quality >= High ? 0f : Quality == Medium ? 1f / 45f : 1f / 40f; } }
 
     public static int HintsShown
     {
@@ -246,6 +264,47 @@ public class MobilePerformance : MonoBehaviour
         QualitySettings.lodBias = q >= MobileSupport.High ? 1f : q == MobileSupport.Medium ? 0.8f : 0.6f;
         TuneTerrain(q);
         TuneVolumes(q);
+        // Nubes livianas (shader del cielo) y pasos de física por segundo
+        Shader.SetGlobalFloat(CloudLiteId, MobileSupport.CloudLite ? 1f : 0f);
+        float step = MobileSupport.FixedStep;
+        Time.fixedDeltaTime = step > 0f ? step : 0.02f;
+        ApplyCameraAndSun();
+    }
+
+    static readonly int CloudLiteId = Shader.PropertyToID("_FOW_CloudLite");
+    Light shadowSun;
+    LightShadows sunOriginalShadows;
+
+    // Lo que no se ve no se dibuja: la cámara del lago solo hasta FarClip (la niebla ya lo fundió con el horizonte)
+    // y, en BAJA, el sol sin sombras. Se repite cada segundo (la cámara de la escena puede llegar después)
+    void ApplyCameraAndSun()
+    {
+        if (LakeVolume.Instance == null) return;   // solo en el lago (el menú y el Taller tienen sus propias tomas)
+        float far = MobileSupport.FarClip;
+        if (far > 0f)
+        {
+            ClampFar(Camera.main, far);
+            PlayerController_Base p = PlayerController_Base.Local;
+            if (p != null) ClampFar(p.PlayerCamera, far);
+        }
+
+        Light sun = RenderSettings.sun;
+        if (sun != null && sun != shadowSun)
+        {
+            shadowSun = sun;
+            sunOriginalShadows = sun.shadows;
+        }
+        if (sun != null)
+        {
+            LightShadows want = MobileSupport.SunShadows ? sunOriginalShadows : LightShadows.None;
+            if (MobileSupport.SunShadows && want == LightShadows.Soft) want = LightShadows.Hard;   // duras: más baratas
+            if (sun.shadows != want) sun.shadows = want;
+        }
+    }
+
+    static void ClampFar(Camera c, float far)
+    {
+        if (c != null && c.farClipPlane > far) c.farClipPlane = far;
     }
 
     static void TuneTerrain(int q)
@@ -343,6 +402,7 @@ public class MobilePerformance : MonoBehaviour
         {
             checkTimer = 1f;
             if (MobileSupport.Quality != applied) Apply();
+            else ApplyCameraAndSun();
         }
 
         if (renderScale == null || Time.timeScale <= 0f) return;

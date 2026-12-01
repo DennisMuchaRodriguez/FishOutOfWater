@@ -1678,7 +1678,7 @@ La ficha sale en celular / tableta y en el editor (para probar). Se guarda sola 
 | DISPARO AUTOMÁTICO | SÍ | `FOW_AutoDisparo` |
 | TAMAÑO DE LOS BOTONES | 100 % (75–135 %) | `FOW_TactilTam` |
 | SENSIBILIDAD (giro y mira al arrastrar) | 100 % (40–200 %) | `FOW_TactilSens` |
-| CALIDAD GRÁFICA: AUTO / BAJA / MEDIA / ALTA | AUTO (BAJA con menos de 3,5 GB de memoria, si no MEDIA) | `FOW_Calidad` |
+| CALIDAD GRÁFICA: AUTO / BAJA / MEDIA / ALTA | AUTO (MEDIA con 8 GB de memoria o más, si no BAJA) | `FOW_Calidad` |
 
 ### Calidad gráfica del celular (`MobileSupport.Quality`)
 Solo en celular / tableta (y en el editor con el Device Simulator). **En la PC siempre es ALTA = el juego de siempre.**
@@ -1686,15 +1686,21 @@ Lo de la decoración se aplica al cargar el nivel; lo demás, al momento.
 
 | | BAJA | MEDIA | ALTA |
 |---|---|---|---|
-| Plantas chicas (pasto, flores, juncos, algas...; sin sombra) | 22 % | 45 % | 100 % |
-| Árboles, rocas y arbustos | 55 % | 75 % | 100 % |
+| Plantas chicas (pasto, flores, juncos, algas...; sin sombra) | 15 % | 35 % | 100 % |
+| Árboles, rocas y arbustos | 45 % | 65 % | 100 % |
+| Decoración prendida alrededor de la cámara (celdas de 40 m, `DecorationCells`) | 150 m | 200 m | toda |
+| Hasta dónde dibuja la cámara del lago (la niebla se ajusta para fundirlo con el horizonte) | 300 m | 420 m | como en la escena |
 | Se dejan de dibujar al verse chicas (× tamaño de corte) | ×2,3 | ×1,6 | ×1 |
 | Sombras de la decoración | ninguna | solo árboles | todas |
 | Plantas que se balancean (por cuadro / hasta) | 50 / 28 m | 120 / 45 m | las del DecorationSet |
 | Partículas de ambiente / niebla baja | 35 % / no | 60 % / 40 % | 100 % |
 | Luz de las cápsulas de munición | no (queda el halo) | sí | sí |
-| Render Scale (dinámico, tope) | 0,65 | 0,75 | 0,85 |
-| Distancia de sombras | 22 m | 35 m | 50 m |
+| Render Scale (dinámico, tope) | 0,6 | 0,7 | 0,85 |
+| Sombras del sol | sin sombras | duras, hasta 30 m | 50 m |
+| Nubes del cielo | livianas (7 ruidos por píxel en vez de 19) | livianas | completas |
+| Animación de aves y peces fuera de cámara | no mueve los huesos | no mueve los huesos | normal |
+| Pasos de física por segundo (física e IA) | 40 | 45 | 50 |
+| Capas decorativas del casco (líneas de escaneo y reflejo del cristal) | no | no | sí |
 | Terreno: error de malla / textura de lejos / pasto | 16 / 50 m / 25 m al 25 % | 10 / 90 m / 40 m al 45 % | 6 / 150 m / 60 m al 80 % |
 | Bloom | apagado | ¼ de resolución, sin filtro HQ | normal |
 | LOD bias | 0,6 | 0,8 | 1 |
@@ -1741,6 +1747,22 @@ RESTABLECER (menú) también vuelve estos a los de fábrica.
   del terreno de las builds de desarrollo. Los misiles usan el Rigidbody y el Collider guardados de cada ave
   (`BirdAI.Body`, `BirdAI.MainCollider`) en vez de `GetComponent` en cada cuadro, y cada disparo reutiliza la lista de
   colliders del pez en vez de crear un arreglo nuevo.
+- **Lo que no se ve no se procesa** (celular, MEDIA y BAJA):
+  - **Cámara del lago hasta 300 / 420 m** (`MobilePerformance`) con la niebla ajustada (`MobileSupport.MinFogDensity`,
+    usada por `LakeAmbience`) para que en ese límite lo lejano ya esté fundido con el horizonte: no se ve el corte ni
+    "aparecer" el terreno. El terreno, los árboles y las aves más lejanos no se dibujan.
+  - **Decoración por celdas** (`LakeDecorator` + `DecorationCells`): cada objeto va en una celda de 40 x 40 m y solo se
+    prenden las celdas a 150 / 200 m de la cámara (cada 0,25 s). Una celda apagada no cuesta nada (ni recorte, ni LOD,
+    ni colisiones, ni dibujo). En la PC no hay celdas.
+  - **Animadores con `CullUpdateTransforms`**: las aves y los peces que no se ven no mueven sus huesos (la lógica, el
+    estado y los eventos siguen igual).
+  - **Sombras**: en BAJA el sol no tiene sombras (ni se dibuja el mapa de sombras); en MEDIA, duras hasta 30 m.
+  - **Cielo**: `CieloEstilizado.shader` tiene un modo liviano (`_FOW_CloudLite`, global): las nubes con menos octavas de
+    ruido y sin la deformación de los bordes. En la PC vale 0 (completo).
+  - **Interfaz del casco**: sin líneas de escaneo ni reflejo del cristal, y `cullTransparentMesh` en sus imágenes y en
+    los controles táctiles (lo que está en alfa 0 no se dibuja; la interfaz va a resolución completa).
+  - **Física e IA a 45 / 40 pasos por segundo** (`Time.fixedDeltaTime`); el movimiento se ve igual de suave porque los
+    cuerpos están interpolados.
 - **Peces y aves se preparan solos (`FishAI.Init`, `BirdAI.Init`)**: lo que antes hacía `Start` (el árbol de
   comportamiento, el lago, el modelo) se hace una sola vez en `Init()`, que llaman `Start` y también `FixedUpdate` /
   `Update` / `LateUpdate` si llegan primero. A los peces y aves creados en plena partida Unity les puede llamar

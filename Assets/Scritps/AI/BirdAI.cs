@@ -305,6 +305,8 @@ public partial class BirdAI : MonoBehaviour
         {
             Animator anim = visual.GetComponentInChildren<Animator>();
             if (anim != null && anim.runtimeAnimatorController != null) proceduralFlap = false;
+            // Celular: si no se ve, el animador no mueve los huesos
+            if (anim != null && MobileSupport.CullAnimations) anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
         }
     }
 

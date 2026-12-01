@@ -238,6 +238,7 @@ public class TouchControls : MonoBehaviour
         img.sprite = sprite;
         img.color = color;
         img.raycastTarget = false;
+        img.canvasRenderer.cullTransparentMesh = true;   // el brillo apagado (alfa 0) no se dibuja
         return img;
     }
 

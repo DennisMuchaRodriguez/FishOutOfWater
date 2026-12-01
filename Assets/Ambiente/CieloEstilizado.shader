@@ -95,6 +95,9 @@ Shader "FishOutOfWater/Cielo Estilizado"
             float4 _FOW_SkySunDir;
             // Estrellas: 0 = de día, 1 = noche estrellada
             float _FOW_Stars;
+            // Celular (MobilePerformance, calidad MEDIA o BAJA): nubes livianas (menos octavas de ruido y sin la
+            // deformación de los bordes). 0 = calidad completa (de fábrica, como en la PC)
+            float _FOW_CloudLite;
 
             struct Attributes
             {
@@ -201,9 +204,10 @@ Shader "FishOutOfWater/Cielo Estilizado"
                     float2 uv = d.xz / (y + _CloudCurve) * _CloudScale;
                     uv += _Time.y * _CloudSpeed.xy + _FOW_WindOffset;
                     // Forma: ruido grande deformado por otro ruido (bordes con rizos)
-                    float2 warp = float2(Fbm(uv * 1.7 + 3.1, 4), Fbm(uv * 1.7 - 7.4, 4)) - 0.5;
+                    bool lite = _FOW_CloudLite > 0.5;
+                    float2 warp = lite ? float2(0.0, 0.0) : float2(Fbm(uv * 1.7 + 3.1, 4), Fbm(uv * 1.7 - 7.4, 4)) - 0.5;
                     float2 wuv = uv + warp * 0.6;
-                    float n = Fbm(wuv, 5);
+                    float n = Fbm(wuv, lite ? 3 : 5);
                     float cover = smoothstep(_CloudCover, _CloudCover + _CloudSoftness, n);
 
                     // Volumen con la forma grande (3 octavas): si la densidad baja hacia el sol, ese lado
@@ -211,8 +215,8 @@ Shader "FishOutOfWater/Cielo Estilizado"
                     float2 toSun = sunDir.xz;
                     float lenSun = length(toSun);
                     toSun = lenSun > 1e-4 ? toSun / lenSun : float2(0, 0);
-                    float nl = Fbm(wuv, 3);
-                    float nl2 = Fbm(wuv + toSun * 0.14, 3);
+                    float nl = Fbm(wuv, lite ? 2 : 3);
+                    float nl2 = Fbm(wuv + toSun * 0.14, lite ? 2 : 3);
                     float lit = saturate(0.62 + (nl - nl2) * 3.5 * _CloudShading);
                     // El interior más denso, un poco más oscuro
                     lit *= lerp(1.0, 0.82, smoothstep(_CloudCover + 0.05, _CloudCover + 0.35, n));

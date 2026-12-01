@@ -863,6 +863,12 @@ public partial class GameDirector : MonoBehaviour
             anim.runtimeAnimatorController = controller;
             anim.applyRootMotion = false;
         }
+        // Celular: si no se ve, el animador no mueve los huesos (el estado y la lógica siguen igual)
+        if (MobileSupport.CullAnimations)
+        {
+            foreach (Animator a in v.GetComponentsInChildren<Animator>(true)) a.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            foreach (SkinnedMeshRenderer smr in v.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.updateWhenOffscreen = false;
+        }
         return v.transform;
     }
 
