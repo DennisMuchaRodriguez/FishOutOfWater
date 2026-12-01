@@ -689,7 +689,10 @@ public static class MenuUI
 
     public static void EnsureEventSystem()
     {
+        // Normalmente basta EventSystem.current (sin buscar). Solo si todavía no hay uno activo (una interfaz armada en
+        // Awake antes de que se prenda el de la escena) se revisa la escena, una vez, para no crear un segundo
         if (EventSystem.current != null) return;
+        if (Object.FindAnyObjectByType<EventSystem>(FindObjectsInactive.Include) != null) return;
         new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
     }
 

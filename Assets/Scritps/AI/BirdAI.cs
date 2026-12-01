@@ -224,8 +224,19 @@ public partial class BirdAI : MonoBehaviour
         ownMaterials.Clear();
     }
 
+    bool initialized;
+
     void Start()
     {
+        Init();
+    }
+
+    // Lo que necesita para pensar (una sola vez). Normalmente en Start; pero a un ave creada en plena partida Unity
+    // le puede llamar FixedUpdate / LateUpdate antes que Start: entonces se hace ahí (sin NullReference en tree)
+    void Init()
+    {
+        if (initialized) return;
+        initialized = true;
         if (lake == null) lake = LakeVolume.Instance;
         // Cooperativo: la marioneta solo arma su modelo (no piensa ni escucha su vida: eso lo maneja el anfitrión)
         if (IsNetPuppet)
@@ -421,6 +432,7 @@ public partial class BirdAI : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (!initialized) Init();
         if (IsNetPuppet)
         {
             PuppetStep(Time.fixedDeltaTime);
@@ -1062,6 +1074,7 @@ public partial class BirdAI : MonoBehaviour
 
     void LateUpdate()
     {
+        if (!initialized) Init();
         if (visual == null) return;
         float dt = Time.deltaTime;
 

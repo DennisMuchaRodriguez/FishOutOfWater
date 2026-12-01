@@ -1741,6 +1741,12 @@ RESTABLECER (menú) también vuelve estos a los de fábrica.
   del terreno de las builds de desarrollo. Los misiles usan el Rigidbody y el Collider guardados de cada ave
   (`BirdAI.Body`, `BirdAI.MainCollider`) en vez de `GetComponent` en cada cuadro, y cada disparo reutiliza la lista de
   colliders del pez en vez de crear un arreglo nuevo.
+- **Peces y aves se preparan solos (`FishAI.Init`, `BirdAI.Init`)**: lo que antes hacía `Start` (el árbol de
+  comportamiento, el lago, el modelo) se hace una sola vez en `Init()`, que llaman `Start` y también `FixedUpdate` /
+  `Update` / `LateUpdate` si llegan primero. A los peces y aves creados en plena partida Unity les puede llamar
+  `FixedUpdate` antes que `Start`, y eso daba `NullReferenceException` en `FishAI.FixedUpdate` (`tree` sin crear).
+- **`MenuUI.EnsureEventSystem`** usa `EventSystem.current`; solo si todavía no hay uno activo revisa la escena, una
+  vez, para no crear un segundo EventSystem.
 - **Mesh LOD activado en los 213 modelos** (`generateMeshLods: 1` en sus `.meta`; Unity 6.2+): Unity genera versiones
   con menos triángulos y las usa sola cuando el objeto se ve chico; de cerca es el mismo modelo. La primera vez que
   abras el proyecto reimporta los modelos (tarda unos minutos).

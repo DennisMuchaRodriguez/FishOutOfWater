@@ -125,9 +125,20 @@ public partial class FishAI : MonoBehaviour
     void OnEnable() { All.Add(this); }
     void OnDisable() { All.Remove(this); }
 
+    bool initialized;
+
     void Start()
     {
-        lake = LakeVolume.Instance;
+        Init();
+    }
+
+    // Lo que necesita para pensar (una sola vez). Normalmente en Start; pero a un pez creado en plena partida Unity
+    // le puede llamar FixedUpdate / Update antes que Start: entonces se hace ahí (antes daba NullReference en tree)
+    void Init()
+    {
+        if (initialized) return;
+        initialized = true;
+        if (lake == null) lake = LakeVolume.Instance;
         stamina = panicStamina;
         if (visual != null) visualBaseRotation = visual.localRotation;
         BuildTree();
@@ -192,6 +203,7 @@ public partial class FishAI : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (!initialized) Init();
         if (IsNetPuppet)
         {
             PuppetStep(Time.fixedDeltaTime);
@@ -217,6 +229,7 @@ public partial class FishAI : MonoBehaviour
 
     void Update()
     {
+        if (!initialized) Init();
         AnimateVisual(Time.deltaTime);
     }
 
