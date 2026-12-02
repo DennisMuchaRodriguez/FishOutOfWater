@@ -1813,3 +1813,53 @@ RESTABLECER (menú) también vuelve estos a los de fábrica.
    `.zip` de Windows). Los jugadores lo descargan desde el celular y lo instalan igual que en el paso 6.
 - Para **Google Play** hace falta un **App Bundle** (.aab, casilla "Build App Bundle") firmado con tu propia *keystore*
   (Player Settings > Publishing Settings) y la cuenta de desarrollador de Google; para itch.io basta el `.apk`.
+
+### Medir el rendimiento de verdad (medidor, APK de medición e informe por USB)
+Para no optimizar a ciegas: el juego mide solo y deja un informe que Claude puede leer.
+- **Medidor en pantalla** (`Assets/Scritps/Mobile/PerfMonitor.cs`): **F3** en la PC, o un **toque rápido con TRES
+  dedos a la vez** en el celular (se guarda). Arriba a la izquierda muestra, cada medio segundo:
+  - **FPS** (verde ≥ 55, amarillo ≥ 40, rojo menos), ms por cuadro, **1 % bajo** y **peor cuadro** (los tirones).
+  - **CPU** (hilo principal sin la espera del vsync), **dibujo** (hilo de render) y **GPU** en ms
+    (`FrameTimingManager`; por eso *Frame Timing Stats* está activado en Player Settings), y **dónde está el límite**:
+    - `GPU` → bajar resolución, sombras, efectos o transparencias.
+    - `CPU-DIBUJO` → demasiados objetos o draw calls.
+    - `CPU-CODIGO` → scripts, física o IA.
+    - `ESPERA` → nada llega al límite: vsync o el celular caliente.
+  - Draw calls, SetPass, lotes, triángulos y sombras (`ProfilerRecorder`, funcionan también en la build normal).
+  - Resolución de dibujo (la dinámica), calidad, memoria, aves, peces y celdas de decoración prendidas.
+  - Apagado no mide nada.
+- **Censo** (**F4** o toque de **CUATRO** dedos; además solo, 10 s después de cargar cada escena con el medidor
+  prendido): recorre la escena una vez y anota qué hay prendido y visible, agrupado por objeto. Anota:
+  - triángulos, dibujos y sombras;
+  - luces, animadores, física, partículas y sonidos;
+  - los scripts más repetidos;
+  - la cámara, la niebla y el terreno.
+
+  Da un tirón chico, por eso es solo a pedido.
+- **Registro** (`adb logcat`, etiqueta Unity):
+  - `[FOW-INFO]`: el celular y la GPU.
+  - `[FOW-PERF]`: cada 5 s.
+  - `[FOW-CENSO]`: el censo.
+- **Compilar** (`Assets/Scritps/Editor/FowBuild.cs`), en **Herramientas > Celular**:
+  - **Compilar APK de medición**: rápida como la final, con el medidor prendido (define `FOW_MEDIDOR`). Es la que se
+    mide.
+  - **Compilar APK con Profiler (Development)**: se conecta al Profiler de Unity por USB (Window > Analysis >
+    Profiler > elegir el celular) para ver función por función; corre algo más lenta.
+  - **Compilar APK final**: sin medidor.
+  - Quedan en `Builds/Android/`. También sin abrir Unity:
+    `Unity -batchmode -quit -projectPath . -buildTarget Android -executeMethod FowBuild.AndroidMedicion -logFile Builds/build.log`.
+- **Informe por USB** (`Herramientas/Movil/medir_celular.sh`, en Git Bash): con la *depuración USB* activada, ejecutá
+  `bash Herramientas/Movil/medir_celular.sh -i Builds/Android/FishOutOfWater-medicion.apk -s 180`. El script:
+  - instala el APK y abre el juego;
+  - durante 3 minutos (mientras jugás un nivel con aves) guarda el registro, la temperatura y 4 capturas;
+  - deja `Herramientas/Movil/Informes/<fecha>/informe.txt` con el resumen (FPS promedio, peor 1 %, CPU/GPU, límite),
+    las mediciones, el censo y los errores.
+
+  Subí esa carpeta con git (o pegá `informe.txt` en el chat) y Claude ve los números y las capturas.
+- **Que Claude lo haga solo**: con la app **Claude** de escritorio en la PC (Ajustes > Claude Code > Remote Control,
+  agregando la carpeta del proyecto) y el celular enchufado, la sesión puede pedir permiso para usar esa carpeta y
+  ejecutar ahí:
+  - la compilación de Unity en *batchmode*;
+  - `adb install`, `adb logcat` y las capturas.
+
+  Así mide, mira las capturas y corrige sin intermediarios.

@@ -195,6 +195,7 @@ public static class MobileSupport
         GameObject go = new GameObject("Movil");
         Object.DontDestroyOnLoad(go);
         go.AddComponent<TouchControls>();
+        go.AddComponent<PerfMonitor>();
         if (Application.isMobilePlatform && !Application.isEditor) go.AddComponent<MobilePerformance>();
     }
 }
@@ -215,6 +216,9 @@ public static class MobileSupport
 public class MobilePerformance : MonoBehaviour
 {
     const float DownFps = 48f, UpFps = 57f;
+
+    // Escala de dibujo actual (para el medidor); -1 si no corre (PC o editor)
+    public static float CurrentScale = -1f;
 
     float maxScale = 0.8f, minScale = 0.6f, scale = 0.8f;
     float frames, time, lowTime, highTime, checkTimer;
@@ -237,6 +241,7 @@ public class MobilePerformance : MonoBehaviour
     void OnDestroy()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        CurrentScale = -1f;
     }
 
     void OnSceneLoaded(Scene s, LoadSceneMode mode)
@@ -259,7 +264,7 @@ public class MobilePerformance : MonoBehaviour
         maxScale = MobileSupport.MaxRenderScale;
         minScale = Mathf.Max(0.5f, maxScale - 0.2f);
         scale = Mathf.Clamp(scale, minScale, maxScale);
-        if (renderScale != null) renderScale.SetValue(urp, scale);
+        if (renderScale != null) { renderScale.SetValue(urp, scale); CurrentScale = scale; }
         if (shadowDistance != null) shadowDistance.SetValue(urp, MobileSupport.ShadowDistance);
         QualitySettings.lodBias = q >= MobileSupport.High ? 1f : q == MobileSupport.Medium ? 0.8f : 0.6f;
         TuneTerrain(q);
@@ -420,13 +425,13 @@ public class MobilePerformance : MonoBehaviour
         if (lowTime >= 2f && scale > minScale)
         {
             scale = Mathf.Max(minScale, scale - 0.05f);
-            renderScale.SetValue(urp, scale);
+            { renderScale.SetValue(urp, scale); CurrentScale = scale; }
             lowTime = 0f;
         }
         else if (highTime >= 6f && scale < maxScale)
         {
             scale = Mathf.Min(maxScale, scale + 0.05f);
-            renderScale.SetValue(urp, scale);
+            { renderScale.SetValue(urp, scale); CurrentScale = scale; }
             highTime = 0f;
         }
     }

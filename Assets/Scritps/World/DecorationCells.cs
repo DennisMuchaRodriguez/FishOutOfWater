@@ -20,6 +20,24 @@ public class DecorationCells : MonoBehaviour
 
     public int Count { get { return cells.Count; } }
 
+    // Para el medidor (PerfMonitor): cuántas celdas hay y cuántas están prendidas, sumando todas las decoraciones
+    static readonly List<DecorationCells> all = new List<DecorationCells>();
+    int activeCount;
+
+    public static void CountAll(out int active, out int total)
+    {
+        active = 0;
+        total = 0;
+        for (int i = 0; i < all.Count; i++)
+        {
+            active += all[i].activeCount;
+            total += all[i].cells.Count;
+        }
+    }
+
+    void OnEnable() { all.Add(this); }
+    void OnDisable() { all.Remove(this); }
+
     public void Init(IEnumerable<Transform> roots, float cellSize, float visibleRadius)
     {
         cells.Clear();
@@ -35,6 +53,7 @@ public class DecorationCells : MonoBehaviour
             Vector2 center = n > 0 ? new Vector2(sum.x / n, sum.z / n) : Vector2.zero;
             cells.Add(new CellInfo { go = t.gameObject, center = center, on = true });
         }
+        activeCount = cells.Count;
         timer = 0f;
         Refresh();
     }
@@ -69,6 +88,7 @@ public class DecorationCells : MonoBehaviour
             if (want == ci.on) continue;
             ci.go.SetActive(want);
             ci.on = want;
+            activeCount += want ? 1 : -1;
             cells[i] = ci;
         }
     }
