@@ -247,10 +247,10 @@ public class PlayerShooting : MonoBehaviour
         }
 
         // --- Disparo normal ---
-        // Celular: botón DISPARAR y, con DISPARO AUTOMÁTICO, un ave en la mira
+        // Celular: solo con el botón DISPARAR apretado (nunca dispara solo)
         bool wantsFire = (holdToFire || usingBubbleGun)
-            ? KeyHeld(shootKey) || TouchControls.FireHeld || TouchControls.AutoFireNow
-            : KeyPressed(shootKey) || TouchControls.FireDown || TouchControls.AutoFireNow;
+            ? KeyHeld(shootKey) || TouchControls.FireHeld
+            : KeyPressed(shootKey) || TouchControls.FireDown;
         bool hasShot = usingBubbleGun ? (CurrentBubbles > 0 || currentAmmo > 0) : currentAmmo > 0;
         if (wantsFire && !IsCharging && Time.time >= nextFireTime && hasShot)
         {
@@ -642,16 +642,20 @@ public class PlayerShooting : MonoBehaviour
         return dir;
     }
 
+    // Búfer fijo para los rayos de la mira (sin basura de memoria en cada disparo ni en cada cuadro)
+    static readonly RaycastHit[] AimHits = new RaycastHit[32];
+
     // Lo que hay bajo la mira (ignora triggers, al propio jugador y lo que queda entre la cámara y el pez:
     // en tercera persona eso hacía que la bala saliera torcida)
     Vector3 AimPoint(Ray ray)
     {
         float minDist = Mathf.Max(0f, Vector3.Dot(firePoint.position - ray.origin, ray.direction)) + 0.5f;
-        RaycastHit[] hits = Physics.RaycastAll(ray, maxDistance, aimLayers, QueryTriggerInteraction.Ignore);
+        int n = Physics.RaycastNonAlloc(ray, AimHits, maxDistance, aimLayers, QueryTriggerInteraction.Ignore);
         float best = float.MaxValue;
         Vector3 point = ray.GetPoint(maxDistance);
-        foreach (RaycastHit h in hits)
+        for (int i = 0; i < n; i++)
         {
+            RaycastHit h = AimHits[i];
             if (h.distance < minDist || h.collider.transform.IsChildOf(transform)) continue;
             if (h.distance < best)
             {
@@ -696,9 +700,10 @@ public class PlayerShooting : MonoBehaviour
         Vector3 to = bird.transform.position - from;
         float dist = to.magnitude;
         if (dist < 0.1f) return true;
-        RaycastHit[] hits = Physics.RaycastAll(from, to / dist, dist, aimLayers, QueryTriggerInteraction.Ignore);
-        foreach (RaycastHit h in hits)
+        int n = Physics.RaycastNonAlloc(from, to / dist, AimHits, dist, aimLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
         {
+            RaycastHit h = AimHits[i];
             Transform t = h.collider.transform;
             if (t.IsChildOf(transform) || t.IsChildOf(bird.transform)) continue;
             if (h.distance < dist - 2f) return false;

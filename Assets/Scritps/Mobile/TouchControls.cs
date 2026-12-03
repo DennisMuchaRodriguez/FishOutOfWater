@@ -22,8 +22,9 @@ using UnityEngine.UI;
 //               aprietas). Con "ARRASTRAR: GIRA EL PEZ" (de fábrica, AJUSTES) es como un juego de disparos de celular:
 //               a los lados gira el pez y arriba / abajo sube y baja la mira; la mira vuelve sola al centro de lado.
 //               Con "MUEVE LA MIRA", el dedo mueve la mira libre (como el mouse).
-//               Si un ave queda cerca de la mira, la mira se le pega (ayuda de puntería más fuerte que en la PC)
-//               y, con DISPARO AUTOMÁTICO (AJUSTES), dispara sola. Sin tocarla un rato, vuelve al centro.
+//               Solo dispara mientras DISPARAR está apretado (nunca sola). Con el botón apretado y un ave cerca de la
+//               mira, la mira la sigue un poco (MIRA SIGUE AL AVE en AJUSTES) y la bala va asistida hacia el ave
+//               (PlayerShooting). Sin tocarla un rato, vuelve al centro.
 //  VUELO      · Planeo asistido (PlayerController_Base): en el aire, al soltar VOLAR el traje baja planeando en vez de
 //               caer, así no hace falta mantener VOLAR todo el tiempo.
 //
@@ -56,8 +57,8 @@ public class TouchControls : MonoBehaviour
     public static bool PauseDown { get; private set; }
     public static bool TapDown { get; private set; }      // cualquier toque nuevo (saltar cinemáticas, espectador)
     public static bool AnyHeld { get; private set; }      // algún dedo en la pantalla
-    // Con disparo automático y un ave en la mira
-    public static bool AutoFireNow { get; private set; }
+    // DISPARAR apretado con un ave en la mira (la mira la va siguiendo; el botón brilla un poco más)
+    public static bool AimLocked { get; private set; }
 
     // Dónde apunta el jugador (en píxeles): la mira táctil o el mouse
     public static Vector2 PointerPosition
@@ -385,7 +386,7 @@ public class TouchControls : MonoBehaviour
         FireDown = ChargeDown = ChargeUp = FlyDown = TurboDown = false;
         WeaponDown = MissileDown = CameraDown = PauseDown = TapDown = false;
         DodgeDown = 0;
-        AutoFireNow = false;
+        AimLocked = false;
     }
 
     void Hide()
@@ -660,20 +661,22 @@ public class TouchControls : MonoBehaviour
         return new Vector2(Mathf.Clamp(a.x, s.xMin + m, s.xMax - m), Mathf.Clamp(a.y, s.yMin + m, s.yMax - m));
     }
 
-    // Ayuda de puntería: la mira se pega al ave fijada; sin tocarla un rato vuelve al centro. Disparo automático
+    // Ayuda de puntería: solo con DISPARAR apretado, la mira sigue un poco al ave que tiene encima (suave, no se
+    // pega de golpe); sin tocarla un rato vuelve al centro. Nunca dispara sola.
     void UpdateAim(float dt)
     {
         BirdAI target = shooting != null ? shooting.AimTarget : null;
         Camera cam = player.PlayerCamera != null ? player.PlayerCamera : Camera.main;
         bool dragging = Time.unscaledTime - lastAimTouch < 0.25f;
-        if (target != null && cam != null && !dragging)
+        AimLocked = target != null && FireHeld && shooting != null && !shooting.IsCharging;
+        if (AimLocked && MobileSupport.AimFollow && cam != null && !dragging)
         {
             Vector3 sp = cam.WorldToScreenPoint(target.transform.position);
             if (sp.z > 0f)
             {
                 Vector2 to = new Vector2(sp.x, sp.y);
-                if ((to - aim).magnitude < Screen.height * 0.16f)
-                    aim = ClampAim(Vector2.Lerp(aim, to, 1f - Mathf.Exp(-7f * dt)));
+                if ((to - aim).magnitude < Screen.height * 0.12f)
+                    aim = ClampAim(Vector2.Lerp(aim, to, 1f - Mathf.Exp(-3.5f * dt)));
             }
         }
         else
@@ -687,7 +690,6 @@ public class TouchControls : MonoBehaviour
                 aim = Vector2.MoveTowards(aim, center, Screen.height * 0.35f * dt);
             }
         }
-        AutoFireNow = MobileSupport.AutoFire && target != null && shooting != null && !shooting.IsCharging;
     }
 
     void UpdateVisuals(float dt)
@@ -748,7 +750,7 @@ public class TouchControls : MonoBehaviour
             float ringA = b.dim ? 0.3f : 0.8f;
             b.ring.color = MenuUI.WithAlpha(b.color, ringA + 0.2f * p);
             b.bg.color = MenuUI.WithAlpha(Color.Lerp(MenuUI.Ink, b.color, 0.35f * p), 0.42f + 0.2f * p);
-            b.glow.color = MenuUI.WithAlpha(b.color, 0.55f * p + (b.ctl == Ctl.Fire && AutoFireNow ? 0.25f : 0f));
+            b.glow.color = MenuUI.WithAlpha(b.color, 0.55f * p + (b.ctl == Ctl.Fire && AimLocked ? 0.25f : 0f));
             if (b.ctl != Ctl.Weapon) b.icon.color = MenuUI.WithAlpha(MenuUI.Cream, b.dim ? 0.4f : 0.95f);
             bool gauge = b.fill >= 0f;
             if (b.gauge.enabled != gauge) b.gauge.enabled = gauge;

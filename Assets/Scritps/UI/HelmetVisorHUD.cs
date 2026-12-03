@@ -990,6 +990,7 @@ public class HelmetVisorHUD : MonoBehaviour
 
     float altitudeCache;
     float altitudeTimer;
+    static readonly RaycastHit[] AltitudeHits = new RaycastHit[16];
     float GetAltitude()
     {
         altitudeTimer -= Time.deltaTime;
@@ -997,10 +998,12 @@ public class HelmetVisorHUD : MonoBehaviour
         altitudeTimer = 0.1f;
 
         Vector3 origin = player.transform.position;
-        RaycastHit[] hits = Physics.RaycastAll(origin + Vector3.up * 0.5f, Vector3.down, 500f, ~0, QueryTriggerInteraction.Ignore);
+        // Búfer fijo: sin basura de memoria 10 veces por segundo
+        int n = Physics.RaycastNonAlloc(origin + Vector3.up * 0.5f, Vector3.down, AltitudeHits, 500f, ~0, QueryTriggerInteraction.Ignore);
         float best = 500f;
-        foreach (RaycastHit h in hits)
+        for (int i = 0; i < n; i++)
         {
+            RaycastHit h = AltitudeHits[i];
             if (h.collider.transform.IsChildOf(player.transform)) continue;
             if (h.collider.attachedRigidbody != null) continue;
             float dist = h.distance - 0.5f;

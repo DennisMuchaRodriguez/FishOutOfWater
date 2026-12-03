@@ -6,7 +6,7 @@ using UnityEngine.UI;
 // Ficha CONTROLES TÁCTILES (AJUSTES del menú principal y la pausa), con el estilo de la ficha de SONIDO:
 //   ACTIVAR            AUTO / SÍ / NO   (AUTO = sí en celular y tableta, no en la PC)
 //   ARRASTRAR EL DEDO  GIRA EL PEZ / MUEVE LA MIRA
-//   DISPARO AUTOMÁTICO SÍ / NO          (con un ave en la mira, dispara solo)
+//   MIRA SIGUE AL AVE  SÍ / NO          (con DISPARAR apretado, la mira sigue un poco al ave; nunca dispara sola)
 //   TAMAÑO DE LOS BOTONES               75 % – 135 %
 //   SENSIBILIDAD                        40 % – 200 % (cuánto gira el pez o se mueve la mira al arrastrar)
 //   CALIDAD GRÁFICA    AUTO / BAJA / MEDIA / ALTA (solo en celular y tableta; la decoración cambia al cargar el nivel)
@@ -61,8 +61,8 @@ public static class TouchSettingsUI
         Choice(p, card, new Vector2(0f, y), rowW, "ARRASTRAR EL DEDO", new[] { "GIRA EL PEZ", "MUEVE LA MIRA" },
                () => MobileSupport.DragTurns ? 0 : 1, v => MobileSupport.DragTurns = v == 0);
         y -= step;
-        Choice(p, card, new Vector2(0f, y), rowW, "DISPARO AUTOMÁTICO", new[] { "SÍ", "NO" },
-               () => MobileSupport.AutoFire ? 0 : 1, v => MobileSupport.AutoFire = v == 0);
+        Choice(p, card, new Vector2(0f, y), rowW, "MIRA SIGUE AL AVE", new[] { "SÍ", "NO" },
+               () => MobileSupport.AimFollow ? 0 : 1, v => MobileSupport.AimFollow = v == 0);
         y -= step;
         Slide(p, card, new Vector2(0f, y), rowW, "TAMAÑO DE LOS BOTONES", MobileSupport.MinSize, MobileSupport.MaxSize,
               () => MobileSupport.ControlSize, v => MobileSupport.ControlSize = v);

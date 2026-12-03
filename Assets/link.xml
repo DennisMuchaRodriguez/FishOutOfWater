@@ -1,10 +1,11 @@
 <!-- Lo que la build no debe quitar aunque parezca que nadie lo usa:
      MobilePerformance (Assets/Scritps/Mobile/MobileSupport.cs) cambia el Render Scale, las sombras y el post-procesado
-     de URP por reflexión. -->
+     de URP por reflexión; la PRUEBA del medidor (PerfTest) apaga el post-procesado de la cámara igual. -->
 <linker>
   <assembly fullname="Unity.RenderPipelines.Universal.Runtime">
     <type fullname="UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset" preserve="all"/>
     <type fullname="UnityEngine.Rendering.Universal.Bloom" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.UniversalAdditionalCameraData" preserve="all"/>
   </assembly>
   <assembly fullname="Unity.RenderPipelines.Core.Runtime">
     <type fullname="UnityEngine.Rendering.Volume" preserve="all"/>

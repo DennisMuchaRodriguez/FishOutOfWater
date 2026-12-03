@@ -99,6 +99,7 @@ public class LakeDecorator : MonoBehaviour
 
     // Todas las decoraciones activas (para no buscarlas en la escena)
     static readonly List<LakeDecorator> AllDecorators = new List<LakeDecorator>();
+    public static IReadOnlyList<LakeDecorator> All { get { return AllDecorators; } }
 
     void Awake()
     {
@@ -513,8 +514,19 @@ public class LakeDecorator : MonoBehaviour
             if (CellMatches(c, e, idx)) cand.Add(idx);
         if (cand.Count == 0) return 0;
 
+        // Celular: se recorta el exterior (lo que queda lejos de la orilla, afuera de la zona de vuelo y tapado por la
+        // niebla). Con la misma densidad: si se recorta la mitad del anillo, va la mitad de los objetos
+        int allCand = cand.Count;
+        float crop = Application.isPlaying ? MobileSupport.DecorMaxShoreDistance : 0f;
+        if (crop > 0f)
+        {
+            cand.RemoveAll(idx => c.dist[idx] > crop);
+            if (cand.Count == 0) return 0;
+        }
+
         int target = e.count > 0 ? e.count : Mathf.RoundToInt(e.densityPer100m2 * cand.Count * c.cell * c.cell / 100f);
         target = Mathf.Min(target, c.set.maxPerEntry);
+        if (e.count > 0 && cand.Count < allCand) target = Mathf.RoundToInt(target * (float)cand.Count / allCand);
         // Celular: menos cantidad según la calidad (las mismas posiciones, solo las primeras)
         if (target >= 20)
             target = Mathf.Max(1, Mathf.RoundToInt(target * (e.castShadows ? MobileSupport.DecorLargeScale : MobileSupport.DecorSmallScale)));
@@ -620,6 +632,8 @@ public class LakeDecorator : MonoBehaviour
         // Zona: distancia a la orilla, agua y profundidad
         float d = c.dist[cell];
         if (d < e.distanceRange.x || d > e.distanceRange.y || d > c.set.maxDistanceFromShore) return false;
+        float crop = Application.isPlaying ? MobileSupport.DecorMaxShoreDistance : 0f;
+        if (crop > 0f && d > crop + 5f) return false;
         float ground = SampleHeight(c, t, x, z);
         bool wet = c.water.IsWaterXZ(x, z);
         float depth = c.surface - ground;

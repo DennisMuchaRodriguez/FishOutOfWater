@@ -18,7 +18,7 @@ public static class MobileSupport
     const string ModePref = "FOW_Tactil";          // 0 = automático, 1 = sí, 2 = no
     const string SizePref = "FOW_TactilTam";
     const string SensPref = "FOW_TactilSens";
-    const string AutoFirePref = "FOW_AutoDisparo";
+    const string AimFollowPref = "FOW_MiraSigue";  // 1 = con DISPARAR apretado, la mira sigue un poco al ave
     const string HintPref = "FOW_TactilAyuda";     // cuántas veces se mostró la ayuda de los controles
     const string DragTurnPref = "FOW_GiroArrastre"; // 1 = arrastrar gira el pez, 0 = mueve la mira
     const string QualityPref = "FOW_Calidad";      // 0 = automático, 1 = baja, 2 = media, 3 = alta
@@ -69,11 +69,12 @@ public static class MobileSupport
         set { PlayerPrefs.SetFloat(SensPref, Mathf.Clamp(value, MinSens, MaxSens)); }
     }
 
-    // Disparo automático: con un ave en la mira, dispara solo (sí de fábrica)
-    public static bool AutoFire
+    // Mientras se mantiene DISPARAR con un ave en la mira, la mira la sigue un poco (sí de fábrica).
+    // Nunca dispara sola: solo con el botón apretado.
+    public static bool AimFollow
     {
-        get { return PlayerPrefs.GetInt(AutoFirePref, 1) == 1; }
-        set { PlayerPrefs.SetInt(AutoFirePref, value ? 1 : 0); PlayerPrefs.Save(); }
+        get { return PlayerPrefs.GetInt(AimFollowPref, 1) == 1; }
+        set { PlayerPrefs.SetInt(AimFollowPref, value ? 1 : 0); PlayerPrefs.Save(); }
     }
 
     // Arrastrar el dedo gira el pez (a los lados) y sube / baja la mira (sí de fábrica). Con NO, mueve la mira libre
@@ -140,6 +141,9 @@ public static class MobileSupport
     public static float MinFogDensity { get { float f = FarClip; return f > 0f ? 1.67f / f : 0f; } }
     // Decoración por celdas: solo se prenden las celdas de alrededor de la cámara (m; 0 = todas, como en la PC)
     public static float DecorCellRadius { get { return Quality >= High ? 0f : Quality == Medium ? 200f : 150f; } }
+    // Exterior recortado: no se pone decoración a más de estos metros de la orilla (0 = toda). El límite del vuelo
+    // está a ~170 m de la orilla: en MEDIA queda todo lo que se alcanza; en BAJA se recorta un poco más (la niebla lo tapa)
+    public static float DecorMaxShoreDistance { get { return Quality >= High ? 0f : Quality == Medium ? 170f : 130f; } }
     // Sombras del sol: en BAJA no hay (ni se dibuja el mapa de sombras)
     public static bool SunShadows { get { return Quality >= Medium; } }
     // Nubes del cielo livianas (menos ruido por píxel en toda la pantalla)
@@ -160,7 +164,7 @@ public static class MobileSupport
         PlayerPrefs.SetInt(ModePref, 0);
         PlayerPrefs.SetFloat(SizePref, 1f);
         PlayerPrefs.SetFloat(SensPref, 1f);
-        PlayerPrefs.SetInt(AutoFirePref, 1);
+        PlayerPrefs.SetInt(AimFollowPref, 1);
         PlayerPrefs.SetInt(DragTurnPref, 1);
         PlayerPrefs.SetInt(QualityPref, 0);
         PlayerPrefs.Save();
@@ -219,6 +223,9 @@ public class MobilePerformance : MonoBehaviour
 
     // Escala de dibujo actual (para el medidor); -1 si no corre (PC o editor)
     public static float CurrentScale = -1f;
+
+    // La PRUEBA del medidor (PerfTest) lo pone en true: mientras tanto no se toca la resolución ni las sombras
+    public static bool Hold;
 
     float maxScale = 0.8f, minScale = 0.6f, scale = 0.8f;
     float frames, time, lowTime, highTime, checkTimer;
@@ -315,19 +322,51 @@ public class MobilePerformance : MonoBehaviour
     static void TuneTerrain(int q)
     {
         bool low = q <= MobileSupport.Low, high = q >= MobileSupport.High;
+        // El lago está en el terreno del centro; los otros 8 (600 x 600 m cada uno) son el exterior, que solo se ve
+        // de lejos y entre la niebla: en BAJA y MEDIA se dibujan con una sola textura (la "basemap": una pasada, sin
+        // las 6 capas) y con muchos menos triángulos.
+        Vector3 center;
+        bool hasCenter = LakeCenter(out center);
         foreach (Terrain t in Terrain.activeTerrains)
         {
             if (t == null) continue;
             // OJO: no prender drawInstanced aquí. La escena tiene el terreno sin instancias y la build quita esa variante
             // del shader: prendida en el celular, el terreno quedaba invisible.
             t.shadowCastingMode = ShadowCastingMode.Off;
+            bool outer = !high && hasCenter && t.terrainData != null && !Contains(t, center);
+            if (outer)
+            {
+                t.heightmapPixelError = Mathf.Max(t.heightmapPixelError, low ? 60f : 40f);
+                t.basemapDistance = 0f;
+                t.drawTreesAndFoliage = false;
+                continue;
+            }
             t.heightmapPixelError = Mathf.Max(t.heightmapPixelError, low ? 16f : high ? 6f : 10f);
-            t.basemapDistance = Mathf.Min(t.basemapDistance, low ? 50f : high ? 150f : 90f);
+            t.basemapDistance = Mathf.Min(t.basemapDistance, low ? 35f : high ? 150f : 60f);
             t.detailObjectDistance = Mathf.Min(t.detailObjectDistance, low ? 25f : high ? 60f : 40f);
             t.detailObjectDensity = Mathf.Min(t.detailObjectDensity, low ? 0.25f : high ? 0.8f : 0.45f);
             t.treeDistance = Mathf.Min(t.treeDistance, low ? 220f : high ? 500f : 320f);
             t.treeBillboardDistance = Mathf.Min(t.treeBillboardDistance, low ? 40f : high ? 100f : 60f);
         }
+    }
+
+    static bool LakeCenter(out Vector3 center)
+    {
+        LakeVolume lake = LakeVolume.Instance;
+        if (lake != null && lake.Radius > 0f)
+        {
+            center = lake.Center;
+            return true;
+        }
+        LakeWater w = LakeWater.First;
+        center = w != null ? w.transform.position : Vector3.zero;
+        return w != null;
+    }
+
+    static bool Contains(Terrain t, Vector3 p)
+    {
+        Vector3 o = t.transform.position, s = t.terrainData.size;
+        return p.x >= o.x && p.x <= o.x + s.x && p.z >= o.z && p.z <= o.z + s.z;
     }
 
     // ---- Post-procesado (Volume de URP), por reflexión ----
@@ -401,6 +440,7 @@ public class MobilePerformance : MonoBehaviour
 
     void Update()
     {
+        if (Hold) return;
         // Si cambiaron la calidad en AJUSTES, se vuelve a aplicar (la decoración, al cargar el próximo nivel)
         checkTimer -= Time.unscaledDeltaTime;
         if (checkTimer <= 0f)

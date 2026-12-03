@@ -19,7 +19,9 @@ using UnityEngine.UI;
 // Registro (adb logcat, etiqueta Unity):
 //   [FOW-INFO]  una vez al prender: celular, GPU, API gráfica, memoria, pantalla.
 //   [FOW-PERF]  cada 5 s: promedio de esa ventana.
-//   [FOW-CENSO] 10 s después de cargar cada escena (o con F4 / toque de CUATRO dedos): qué hay prendido y visible,
+//   [FOW-PRUEBA] con F4 / toque de CUATRO dedos (en el APK de medición, sola una vez a los 25 s en el lago): PerfTest
+//               apaga una por una las partes del juego y mide cuántos FPS se ganan sin cada una (tabla en pantalla).
+//   [FOW-CENSO] 10 s después de cargar cada escena (y al empezar la PRUEBA): qué hay prendido y visible,
 //               agrupado por objeto (triángulos, dibujos, sombras), luces, animadores, física, partículas y los
 //               scripts más repetidos. Recorre la escena una sola vez a pedido: un tirón chico, solo al medir.
 // Herramientas/Movil/medir_celular.sh junta esas líneas, la temperatura y capturas de pantalla por USB.
@@ -33,6 +35,14 @@ public class PerfMonitor : MonoBehaviour
 
     public static PerfMonitor Instance { get; private set; }
     public static bool Shown { get; private set; }
+
+    // Tiempos del último cuadro (FrameTimingManager), para la PRUEBA (PerfTest)
+    public static double FrameCpu { get; private set; }
+    public static double FrameRender { get; private set; }
+    public static double FrameGpu { get; private set; }
+    public static bool FrameTimed { get; private set; }
+
+    public Canvas OwnCanvas { get { return canvas; } }
 
     // Siempre prendido al arrancar en las builds de medición
     static bool Forced
@@ -65,7 +75,13 @@ public class PerfMonitor : MonoBehaviour
     bool recording;
 
     Canvas canvas;
-    TextMeshProUGUI text;
+    TextMeshProUGUI text, resultText;
+    Image resultBg;
+    int dismissedResult = -1, shownResult = -1;
+#if FOW_MEDIDOR
+    float lakeTime;
+    static bool autoTestDone;
+#endif
     readonly StringBuilder sb = new StringBuilder(1024);
     string censusSummary = "";
 
@@ -124,13 +140,38 @@ public class PerfMonitor : MonoBehaviour
             if (canvas != null) canvas.enabled = false;
             StopRecorders();
             censusTimer = -1f;
+            // Cerrar el medidor también cierra la tabla de la prueba
+            dismissedResult = PerfTest.ResultVersion;
         }
     }
 
-    public void RequestCensus()
+    public void CensusNow()
+    {
+        Census();
+    }
+
+    // La PRUEBA: apaga una por una las partes del juego y mide (PerfTest)
+    public void RequestTest()
     {
         if (!Shown) SetShown(true);
-        censusTimer = 0.05f;
+        PerfTest test = GetComponent<PerfTest>();
+        if (test == null) test = gameObject.AddComponent<PerfTest>();
+        test.Begin();
+    }
+
+    // APK de medición: la prueba corre sola una vez, después de 25 s jugando en el lago
+    void AutoTest(float dt)
+    {
+#if FOW_MEDIDOR
+        if (autoTestDone || PerfTest.Running) return;
+        bool playing = LakeVolume.Instance != null && !GameDirector.InCinematic && !PauseMenu.IsPaused && !PauseMenu.GameEnded &&
+                       PlayerController_Base.Local != null && !PlayerController_Base.Local.isDead;
+        if (!playing) return;
+        lakeTime += dt;
+        if (lakeTime < 25f) return;
+        autoTestDone = true;
+        RequestTest();
+#endif
     }
 
     // ======================= CADA CUADRO =======================
@@ -138,7 +179,7 @@ public class PerfMonitor : MonoBehaviour
     void Update()
     {
         if (Input.GetKeyDown(KeyCode.F3)) SetShown(!Shown);
-        if (Input.GetKeyDown(KeyCode.F4)) RequestCensus();
+        if (Input.GetKeyDown(KeyCode.F4)) RequestTest();
         DetectGesture();
         if (!Shown) return;
 
@@ -154,6 +195,11 @@ public class PerfMonitor : MonoBehaviour
             gpu = t.gpuFrameTime;
             timed = cpu > 0.0 || gpu > 0.0;
         }
+        FrameTimed = timed;
+        FrameCpu = cpu;
+        FrameRender = render;
+        FrameGpu = gpu;
+        AutoTest(dt);
         Add(ref ui, dt, timed, cpu, render, gpu);
         Add(ref log, dt, timed, cpu, render, gpu);
         if (windowFrames < MaxFrames) frameMs[windowFrames++] = dt * 1000f;
@@ -174,7 +220,7 @@ public class PerfMonitor : MonoBehaviour
             ui = default(Acc);
         }
 
-        if (censusTimer > 0f)
+        if (censusTimer > 0f && !PerfTest.Running)
         {
             censusTimer -= dt;
             if (censusTimer <= 0f)
@@ -320,6 +366,34 @@ public class PerfMonitor : MonoBehaviour
         text.overflowMode = TextOverflowModes.Overflow;
         text.richText = true;
         text.lineSpacing = -8f;
+
+        // Tabla de la PRUEBA (debajo del medidor)
+        resultBg = MenuUI.Img("FondoPrueba", go.transform, MenuUI.Pixel, new Color(0.03f, 0.01f, 0.06f, 0.78f), topLeft,
+                              Vector2.zero, new Vector2(620f, 330f));
+        resultBg.rectTransform.pivot = topLeft;
+        resultBg.rectTransform.anchoredPosition = new Vector2(100f, -162f);
+        resultBg.canvasRenderer.cullTransparentMesh = true;
+        resultText = MenuUI.Text("TextoPrueba", resultBg.transform, "", 14f, topLeft, Vector2.zero, new Vector2(604f, 320f), Color.white);
+        resultText.rectTransform.pivot = topLeft;
+        resultText.rectTransform.anchoredPosition = new Vector2(8f, -5f);
+        resultText.alignment = TextAlignmentOptions.TopLeft;
+        resultText.textWrappingMode = TextWrappingModes.NoWrap;
+        resultText.overflowMode = TextOverflowModes.Overflow;
+        resultText.richText = true;
+        resultText.lineSpacing = -6f;
+        resultBg.gameObject.SetActive(false);
+    }
+
+    void RefreshResult()
+    {
+        if (resultBg == null) return;
+        bool want = PerfTest.Result.Length > 0 && PerfTest.ResultVersion != dismissedResult;
+        if (want && shownResult != PerfTest.ResultVersion)
+        {
+            resultText.text = PerfTest.Result;
+            shownResult = PerfTest.ResultVersion;
+        }
+        if (resultBg.gameObject.activeSelf != want) resultBg.gameObject.SetActive(want);
     }
 
     void RefreshText()
@@ -369,7 +443,9 @@ public class PerfMonitor : MonoBehaviour
         if (cellsTotal > 0) sb.Append("  Celdas ").Append(cellsOn).Append('/').Append(cellsTotal);
         sb.Append("  ").Append(SceneManager.GetActiveScene().name);
         if (censusSummary.Length > 0) sb.Append('\n').Append(censusSummary);
+        if (PerfTest.Running) sb.Append("\n<b><color=#FFB86B>").Append(PerfTest.Progress).Append("</color></b>");
         text.SetText(sb);
+        RefreshResult();
     }
 
     // ======================= REGISTRO =======================
@@ -648,7 +724,7 @@ public class PerfMonitor : MonoBehaviour
 
     // ======================= GESTO DE VARIOS DEDOS =======================
     // Todos los dedos apoyados en menos de 0,35 s y levantados antes de 0,8 s: 3 dedos = prender/apagar,
-    // 4 dedos = censo. Jugando no pasa: el joystick queda apoyado mucho más tiempo.
+    // 4 dedos = PRUEBA (con censo). Jugando no pasa: el joystick queda apoyado mucho más tiempo.
 
     void DetectGesture()
     {
@@ -659,7 +735,7 @@ public class PerfMonitor : MonoBehaviour
             if (tracking && now - gestureStart < 0.8f)
             {
                 if (maxTouches == 3) SetShown(!Shown);
-                else if (maxTouches == 4) RequestCensus();
+                else if (maxTouches == 4) RequestTest();
             }
             tracking = false;
             maxTouches = 0;

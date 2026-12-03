@@ -1651,8 +1651,9 @@ Se ven solo mientras juegas (no en los menús, la pausa, las cinemáticas ni los
 
 - **Ayuda de puntería más fuerte** que en la PC (`PlayerShooting > Touch Aim Assist Scale`, 2,2 veces los grados, mínimo
   8°): con el dedo se apunta menos fino que con el mouse.
-- **Disparo automático** (de fábrica, se apaga en AJUSTES): con un ave fijada en la mira el traje dispara solo, así el
-  pulgar derecho queda libre para volar, el turbo y el esquive. No dispara mientras cargas el disparo cargado.
+- **Nunca dispara solo**: solo mientras mantienes **DISPARAR**. Con el botón apretado y un ave cerca de la mira, la
+  mira **la sigue un poco** (suave, en ~0,3 s) y la bala va asistida hacia ella, así acierta; el botón brilla un poco
+  más. Se apaga en AJUSTES (MIRA SIGUE AL AVE); la bala sigue asistida igual.
 - **Tamaño**: se calcula con el alto de la pantalla (unidades de 720) y la **zona segura** (notch, esquinas redondeadas).
   En las tabletas no crecen de más (tope por el tamaño físico de la pantalla). Se puede agrandar o achicar en AJUSTES.
 - Las **3 primeras veces** que se abre el juego aparece una ayuda: "MUÉVETE Y GIRA" (joystick) y "ARRASTRA AQUÍ PARA
@@ -1675,7 +1676,7 @@ La ficha sale en celular / tableta y en el editor (para probar). Se guarda sola 
 |---|---|---|
 | ACTIVAR: AUTO / SÍ / NO | AUTO (sí en celular/tableta, no en PC) | `FOW_Tactil` |
 | ARRASTRAR EL DEDO: GIRA EL PEZ / MUEVE LA MIRA | GIRA EL PEZ | `FOW_GiroArrastre` |
-| DISPARO AUTOMÁTICO | SÍ | `FOW_AutoDisparo` |
+| MIRA SIGUE AL AVE (con DISPARAR apretado) | SÍ | `FOW_MiraSigue` |
 | TAMAÑO DE LOS BOTONES | 100 % (75–135 %) | `FOW_TactilTam` |
 | SENSIBILIDAD (giro y mira al arrastrar) | 100 % (40–200 %) | `FOW_TactilSens` |
 | CALIDAD GRÁFICA: AUTO / BAJA / MEDIA / ALTA | AUTO (MEDIA con 8 GB de memoria o más, si no BAJA) | `FOW_Calidad` |
@@ -1701,10 +1702,15 @@ Lo de la decoración se aplica al cargar el nivel; lo demás, al momento.
 | Animación de aves y peces fuera de cámara | no mueve los huesos | no mueve los huesos | normal |
 | Pasos de física por segundo (física e IA) | 40 | 45 | 50 |
 | Capas decorativas del casco (líneas de escaneo y reflejo del cristal) | no | no | sí |
-| Terreno: error de malla / textura de lejos / pasto | 16 / 50 m / 25 m al 25 % | 10 / 90 m / 40 m al 45 % | 6 / 150 m / 60 m al 80 % |
+| Terreno del lago: error de malla / textura de lejos / pasto | 16 / 35 m / 25 m al 25 % | 10 / 60 m / 40 m al 45 % | 6 / 150 m / 60 m al 80 % |
+| **Exterior recortado**: los 8 terrenos de afuera (error de malla / capas) | 60 / solo la textura de lejos | 40 / solo la textura de lejos | normal |
+| **Exterior recortado**: decoración hasta esta distancia de la orilla (el vuelo llega a ~170 m) | 130 m | 170 m | 250 m (toda) |
 | Bloom | apagado | ¼ de resolución, sin filtro HQ | normal |
 | LOD bias | 0,6 | 0,8 | 1 |
 
+El recorte del exterior mantiene la misma densidad: si se recorta la mitad del anillo del bosque, van la mitad de los
+árboles (`MobileSupport.DecorMaxShoreDistance`, en `LakeDecorator.PlaceEntry`). El terreno del lago es el que contiene
+el centro del lago; los demás son el exterior (`MobilePerformance.TuneTerrain`).
 Las entradas de la decoración con pocos objetos (troncos, ruedas, latas, baterías) no se reducen. Las posiciones son
 las mismas (misma semilla): con menos cantidad solo se ponen las primeras.
 
@@ -1828,8 +1834,21 @@ Para no optimizar a ciegas: el juego mide solo y deja un informe que Claude pued
   - Draw calls, SetPass, lotes, triángulos y sombras (`ProfilerRecorder`, funcionan también en la build normal).
   - Resolución de dibujo (la dinámica), calidad, memoria, aves, peces y celdas de decoración prendidas.
   - Apagado no mide nada.
-- **Censo** (**F4** o toque de **CUATRO** dedos; además solo, 10 s después de cargar cada escena con el medidor
-  prendido): recorre la escena una vez y anota qué hay prendido y visible, agrupado por objeto. Anota:
+- **PRUEBA** (`PerfTest.cs`; **F4** o toque de **CUATRO** dedos; en el APK de medición corre **sola una vez**, a los
+  25 s de estar jugando en el lago). Dura ~1 minuto y el juego se ve raro mientras tanto: es normal. Hace esto:
+  - Apaga **una por una** las partes del juego. Cada una se apaga 1,2 s + 3 s medidos y se vuelve a prender igual
+    que estaba:
+    - resolución a la mitad, post-procesado, sombras, luces de efectos, cielo;
+    - terreno, decoración, agua, partículas;
+    - el dibujo de aves y peces, la interfaz;
+    - el juego quieto (sin IA, física ni animación) y la cámara corta.
+  - Mide los FPS sin cada una y deja una **tabla** en pantalla, ordenada (lo que más cuesta arriba, en rojo).
+  - Escribe `[FOW-PRUEBA]` en el registro.
+
+  Con una captura de esa tabla se sabe qué frena de verdad en ese celular. Mientras corre, la resolución dinámica y
+  las sombras no cambian (`MobilePerformance.Hold`). Si cambia la escena, se corta y restaura.
+- **Censo** (al empezar la PRUEBA y solo, 10 s después de cargar cada escena con el medidor prendido): recorre la
+  escena una vez y anota qué hay prendido y visible, agrupado por objeto. Anota:
   - triángulos, dibujos y sombras;
   - luces, animadores, física, partículas y sonidos;
   - los scripts más repetidos;
@@ -1840,6 +1859,7 @@ Para no optimizar a ciegas: el juego mide solo y deja un informe que Claude pued
   - `[FOW-INFO]`: el celular y la GPU.
   - `[FOW-PERF]`: cada 5 s.
   - `[FOW-CENSO]`: el censo.
+  - `[FOW-PRUEBA]`: la prueba.
 - **Compilar** (`Assets/Scritps/Editor/FowBuild.cs`), en **Herramientas > Celular**:
   - **Compilar APK de medición**: rápida como la final, con el medidor prendido (define `FOW_MEDIDOR`). Es la que se
     mide.
